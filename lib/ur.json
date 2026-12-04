@@ -286,5 +286,12 @@
   "Allow camera access in Settings, or type the reading yourself.": "سیٹنگز میں کیمرہ کی اجازت دیں، یا ریڈنگ خود لکھیں۔",
   "Open Settings": "سیٹنگز کھولیں",
   "Type your reading": "اپنی ریڈنگ لکھیں",
-  "Type the 5 numbers next to kWh on your meter.": "میٹر پر kWh کے ساتھ والے 5 نمبر لکھیں۔"
+  "Type the 5 numbers next to kWh on your meter.": "میٹر پر kWh کے ساتھ والے 5 نمبر لکھیں۔",
+  "That code is wrong. {n} tries left.": "یہ کوڈ غلط ہے۔ {n} کوششیں باقی ہیں۔",
+  "Too many wrong codes. Send a new code to try again.": "بہت زیادہ غلط کوڈ۔ دوبارہ کوشش کے لیے نیا کوڈ بھیجیں۔",
+  "No password needed.": "پاس ورڈ کی ضرورت نہیں۔",
+  "Sent to {phone}": "{phone} پر بھیجا گیا",
+  "For this demo the code is {code}.": "اس ڈیمو میں کوڈ {code} ہے۔",
+  "Send a new code": "نیا کوڈ بھیجیں",
+  "Resend code in {time}": "{time} میں دوبارہ کوڈ بھیجیں"
 }
