@@ -6,6 +6,7 @@ import { useStore, type ScannedBill } from "@/lib/store";
 import { pad5 } from "@/lib/calc";
 import { dateLabel, monthLabel, scannedBill } from "@/lib/data";
 import { Button, TopBar } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 import { BarChart } from "@/components/gauge";
 
 type Key = "meterNumber" | "presentReading" | "readingDate" | "billingMonth";
@@ -22,6 +23,7 @@ function Details() {
   const router = useRouter();
   const manual = useSearchParams().get("manual") === "1";
   const { s, set } = useStore();
+  const { t, dir } = useT();
   const base = s.scanned ?? { ...scannedBill(), checked: false };
   const [vals, setVals] = useState<Record<Key, string>>({
     meterNumber: manual ? "" : base.meterNumber,
@@ -51,8 +53,8 @@ function Details() {
   };
 
   return (
-    <main className="screen">
-      <TopBar title="Check bill details" back="/camera?mode=bill" />
+    <main className="screen" dir={dir}>
+      <TopBar title={t("Check bill details")} back="/camera?mode=bill" />
       <div className="content">
         {!manual && (
           <div className="between card" style={{ padding: 12 }}>
@@ -60,14 +62,14 @@ function Details() {
               {s.pendingPhoto
                 ? <img src={s.pendingPhoto} alt="Your bill photo" style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 8 }} />
                 : <div style={{ width: 48, height: 48, borderRadius: 8, background: "var(--n-300)" }} />}
-              <span className="t-small" style={{ fontWeight: 600 }}>Bill photo</span>
+              <span className="t-small" style={{ fontWeight: 600 }}>{t("Bill photo")}</span>
             </div>
-            <Button kind="link" onClick={() => router.push("/camera?mode=bill")}>Retake</Button>
+            <Button kind="link" onClick={() => router.push("/camera?mode=bill")}>{t("Retake")}</Button>
           </div>
         )}
         <section>
-          <h2 className="t-h2">Check what we read</h2>
-          <p className="t-small sub">Make sure these details match your bill before continuing.</p>
+          <h2 className="t-h2">{t("Check what we read")}</h2>
+          <p className="t-small sub">{t("Make sure these details match your bill before continuing.")}</p>
         </section>
         <section className="list">
           {(Object.keys(labels) as Key[]).map((k) => {
@@ -75,9 +77,9 @@ function Details() {
             return (
               <div key={k} className="lrow" style={{ flexDirection: "column", alignItems: "stretch", gap: 6, background: isUnsure ? "var(--careful-bg)" : undefined, boxShadow: isUnsure ? "inset 0 0 0 2px var(--careful)" : undefined }}>
                 <div className="between">
-                  <span className="t-small muted">{labels[k]}</span>
+                  <span className="t-small muted">{t(labels[k])}</span>
                   {!isEditing(k) && (
-                    <button className="iconbtn" style={{ width: 36, height: 36 }} aria-label={`Edit ${labels[k]}`} onClick={() => setEditing(k)}><Pencil size={16} /></button>
+                    <button className="iconbtn" style={{ width: 36, height: 36 }} aria-label={t(labels[k])} onClick={() => setEditing(k)}><Pencil size={16} /></button>
                   )}
                 </div>
                 {isEditing(k) ? (
@@ -93,8 +95,8 @@ function Details() {
                 {errors[k] && <p className="help error">{errors[k]}</p>}
                 {isUnsure && (
                   <div className="between">
-                    <p id={`u-${k}`} className="t-caption" style={{ color: "var(--careful)", display: "flex", gap: 4, alignItems: "center" }}><AlertTriangle size={14} />Please check this value</p>
-                    <button className="chip" onClick={() => setUnsure(null)} style={{ minHeight: 36 }}><CheckCircle2 size={14} style={{ verticalAlign: -2, marginRight: 4 }} />It’s correct</button>
+                    <p id={`u-${k}`} className="t-caption" style={{ color: "var(--careful)", display: "flex", gap: 4, alignItems: "center" }}><AlertTriangle size={14} />{t("Please check this value")}</p>
+                    <button className="chip" onClick={() => setUnsure(null)} style={{ minHeight: 36 }}><CheckCircle2 size={14} style={{ verticalAlign: -2, marginRight: 4 }} />{t("It’s correct")}</button>
                   </div>
                 )}
               </div>
@@ -103,15 +105,15 @@ function Details() {
         </section>
         {s.history.length > 0 && (
           <section className="card">
-            <p className="t-small" style={{ fontWeight: 600, marginBottom: 8 }}>Last 12 months</p>
+            <p className="t-small" style={{ fontWeight: 600, marginBottom: 8 }}>{t("Last 12 months")}</p>
             <BarChart data={s.history} height={140} />
           </section>
         )}
       </div>
       <div className="controls">
-        {unsure && <p className="t-small" style={{ color: "var(--careful)", textAlign: "center" }} role="status">Check the highlighted value to continue.</p>}
-        <Button onClick={confirm} disabled={!!unsure} loading={busy}>Confirm</Button>
-        <Button kind="link" onClick={() => setEditing("all")}>Edit details</Button>
+        {unsure && <p className="t-small" style={{ color: "var(--careful)", textAlign: "center" }} role="status">{t("Check the highlighted value to continue.")}</p>}
+        <Button onClick={confirm} disabled={!!unsure} loading={busy}>{t("Confirm")}</Button>
+        <Button kind="link" onClick={() => setEditing("all")}>{t("Edit details")}</Button>
       </div>
     </main>
   );

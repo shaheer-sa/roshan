@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { applianceUnits, totalUnits } from "@/lib/calc";
 import type { Appliance } from "@/lib/data";
 import { BottomNav, Button, Dialog, EmptyState, TopBar, useToast } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 const TYPES: Appliance["type"][] = ["AC", "Fan", "Fridge", "Motor", "Iron", "Lights"];
 const KW: Record<Appliance["type"], number> = { AC: 0.4, Fan: 0.04, Fridge: 0.055, Motor: 0.746, Iron: 1.0, Lights: 0.008 };
@@ -15,6 +16,7 @@ const SIZE_KW: Record<string, number> = { "1 ton": 0.3, "1.5 ton": 0.4, "2 ton":
 export default function Appliances() {
   const router = useRouter();
   const { s, set } = useStore();
+  const { t, dir } = useT();
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<Appliance["type"]>("AC");
@@ -26,42 +28,42 @@ export default function Appliances() {
 
   const add = () => {
     const h = Number(hours);
-    if (hours.trim() === "" || isNaN(h)) { setErr("Enter how many hours it runs each day."); return; }
-    if (h < 0 || h > 24) { setErr("Hours per day can’t be more than 24. Enter a number from 0 to 24."); return; }
+    if (hours.trim() === "" || isNaN(h)) { setErr(t("Enter how many hours it runs each day.")); return; }
+    if (h < 0 || h > 24) { setErr(t("Hours per day can’t be more than 24. Enter a number from 0 to 24.")); return; }
     let kw = KW[type];
     let detail = "1 unit";
     if (type === "AC") { kw = SIZE_KW[size] * (inverter === "Yes" ? 0.7 : 1); detail = `${inverter === "Yes" ? "Inverter" : inverter === "No" ? "Non-inverter" : "Typical"}`; }
     const a: Appliance = { id: `${type}-${Date.now()}`, type, label: type === "AC" ? `AC ${size}` : type === "Motor" ? "Water motor" : type, detail, count: 1, kw, hours: h };
     set({ appliances: [...s.appliances, a] });
     setOpen(false); setHours(""); setErr("");
-    toast.show(`${a.label} added.`);
+    toast.show(t("{x} added.", { x: t(a.label) }));
   };
 
   const list = s.appliances;
   return (
-    <main className="screen">
-      <TopBar title="My appliances" action={<button className="iconbtn" aria-label="Add appliance" onClick={() => setOpen(true)}><Plus size={24} /></button>} />
+    <main className="screen" dir={dir}>
+      <TopBar title={t("My appliances")} action={<button className="iconbtn" aria-label={t("Add appliance")} onClick={() => setOpen(true)}><Plus size={24} /></button>} />
       {list.length === 0 ? (
-        <EmptyState icon={<Plug size={32} />} title="No appliances yet" text="Add your appliances to see where your units go."
-          action={<Button onClick={() => setOpen(true)}>Add appliance</Button>} />
+        <EmptyState icon={<Plug size={32} />} title={t("No appliances yet")} text={t("Add your appliances to see where your units go.")}
+          action={<Button onClick={() => setOpen(true)}>{t("Add appliance")}</Button>} />
       ) : (
         <>
           <div className="content">
             <section className="list">
               {list.map((a) => (
                 <div key={a.id} className="lrow">
-                  <div><p style={{ fontWeight: 600 }}>{a.label}</p><p className="t-caption muted">{a.detail} - {a.hours} h a day</p></div>
-                  <div className="row"><span style={{ fontWeight: 600 }}>{applianceUnits(a)} units</span>
-                    <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label={`Remove ${a.label}`} onClick={() => setRemove(a)}><Trash2 size={18} color="var(--n-500)" /></button></div>
+                  <div><p style={{ fontWeight: 600 }}>{t(a.label)}</p><p className="t-caption muted">{t(a.detail)} - {t("{h} h a day", { h: a.hours })}</p></div>
+                  <div className="row"><span style={{ fontWeight: 600 }}>{t("{n} units", { n: applianceUnits(a) })}</span>
+                    <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label={t("Remove {x}?", { x: t(a.label) })} onClick={() => setRemove(a)}><Trash2 size={18} color="var(--n-500)" /></button></div>
                 </div>
               ))}
             </section>
             <section className="card between">
-              <span className="t-small muted">Total this month</span>
-              <span className="t-h2">About {totalUnits(list)} units</span>
+              <span className="t-small muted">{t("Total this month")}</span>
+              <span className="t-h2">{t("About {n} units", { n: totalUnits(list) })}</span>
             </section>
           </div>
-          <div className="controls"><Button onClick={() => router.push("/planner")}>Open planner</Button></div>
+          <div className="controls"><Button onClick={() => router.push("/planner")}>{t("Open planner")}</Button></div>
         </>
       )}
       <BottomNav />
@@ -70,27 +72,27 @@ export default function Appliances() {
         <div className="sheet-scrim" onClick={() => setOpen(false)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="add-t" onClick={(e) => e.stopPropagation()}>
             <span className="handle" />
-            <h2 id="add-t" className="t-h2">Add appliance</h2>
-            <div className="field"><label>Type</label>
-              <div className="row" style={{ flexWrap: "wrap" }}>{TYPES.map((t) => <button key={t} className="chip" aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>)}</div></div>
+            <h2 id="add-t" className="t-h2">{t("Add appliance")}</h2>
+            <div className="field"><label>{t("Type")}</label>
+              <div className="row" style={{ flexWrap: "wrap" }}>{TYPES.map((ty) => <button key={ty} className="chip" aria-pressed={type === ty} onClick={() => setType(ty)}>{t(ty)}</button>)}</div></div>
             {type === "AC" && (<>
-              <div className="field"><label>Size</label>
-                <div className="row">{Object.keys(SIZE_KW).map((z) => <button key={z} className="chip" aria-pressed={size === z} onClick={() => setSize(z)}>{z}</button>)}</div></div>
-              <div className="field"><label>Inverter?</label>
-                <div className="seg">{(["Yes", "No", "I don't know"] as const).map((o) => <button key={o} aria-pressed={inverter === o} onClick={() => setInverter(o)}>{o}</button>)}</div></div>
+              <div className="field"><label>{t("Size")}</label>
+                <div className="row">{Object.keys(SIZE_KW).map((z) => <button key={z} className="chip" aria-pressed={size === z} onClick={() => setSize(z)}>{t(z)}</button>)}</div></div>
+              <div className="field"><label>{t("Inverter?")}</label>
+                <div className="seg">{(["Yes", "No", "I don't know"] as const).map((o) => <button key={o} aria-pressed={inverter === o} onClick={() => setInverter(o)}>{t(o)}</button>)}</div></div>
             </>)}
-            <div className="field"><label htmlFor="hours">Hours per day</label>
-              <div className={`input ${err ? "error" : ""}`}><input id="hours" inputMode="decimal" placeholder="e.g. 8" value={hours} aria-invalid={!!err}
+            <div className="field"><label htmlFor="hours">{t("Hours per day")}</label>
+              <div className={`input ${err ? "error" : ""}`}><input id="hours" inputMode="decimal" placeholder={t("e.g. 8")} value={hours} aria-invalid={!!err}
                 onChange={(e) => { setHours(e.target.value.replace(/[^\d.]/g, "")); setErr(""); }} /></div>
-              {err ? <p className="help error" role="alert"><AlertCircle size={14} style={{ flex: "none" }} />{err}</p> : <p className="help">How long it runs each day, from 0 to 24 hours.</p>}
+              {err ? <p className="help error" role="alert"><AlertCircle size={14} style={{ flex: "none" }} />{err}</p> : <p className="help">{t("How long it runs each day, from 0 to 24 hours.")}</p>}
             </div>
-            <Button onClick={add}>Add</Button>
+            <Button onClick={add}>{t("Add")}</Button>
           </div>
         </div>
       )}
       {remove && (
-        <Dialog title={`Remove ${remove.label}?`} body="It will be taken out of your list and your planner." confirm="Remove" danger
-          onCancel={() => setRemove(null)} onConfirm={() => { set({ appliances: list.filter((a) => a.id !== remove.id) }); setRemove(null); toast.show("Appliance removed."); }} />
+        <Dialog title={t("Remove {x}?", { x: t(remove.label) })} body={t("It will be taken out of your list and your planner.")} confirm={t("Remove")} danger
+          onCancel={() => setRemove(null)} onConfirm={() => { set({ appliances: list.filter((a) => a.id !== remove.id) }); setRemove(null); toast.show(t("Appliance removed.")); }} />
       )}
       {toast.node}
     </main>

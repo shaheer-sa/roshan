@@ -101,6 +101,7 @@ export function useToast() {
 }
 
 export function Dialog({ title, body, confirm, danger, onConfirm, onCancel }: { title: string; body: string; confirm: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const { t } = useT();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
     window.addEventListener("keydown", k);
@@ -112,7 +113,7 @@ export function Dialog({ title, body, confirm, danger, onConfirm, onCancel }: { 
         <h2 id="dlg-t" className="t-h2">{title}</h2>
         <p className="t-body sub">{body}</p>
         <div className="grid2" style={{ marginTop: 8 }}>
-          <Button kind="secondary" onClick={onCancel} autoFocus>Cancel</Button>
+          <Button kind="secondary" onClick={onCancel} autoFocus>{t("Cancel")}</Button>
           <Button kind={danger ? "danger" : "primary"} onClick={onConfirm}>{confirm}</Button>
         </div>
       </div>
@@ -136,6 +137,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
 }
 
 export function OfflineBanner() {
+  const { t } = useT();
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     const up = () => setOffline(!navigator.onLine);
@@ -147,7 +149,7 @@ export function OfflineBanner() {
   if (!offline) return null;
   return (
     <div className="offline" role="status">
-      <WifiOff size={16} /> You’re offline. Your readings are saved and will sync when you’re back online.
+      <WifiOff size={16} /> {t("You’re offline")}. {t("Your readings are saved and will sync when you’re back online.")}
     </div>
   );
 }

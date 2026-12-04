@@ -6,11 +6,13 @@ import { useStore } from "@/lib/store";
 import { pad5, usage } from "@/lib/calc";
 import { dateLabel, SAMPLE_UNSURE_DIGIT, timeLabel } from "@/lib/data";
 import { Button, TopBar, useToast } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 function ReadingScreen() {
   const router = useRouter();
   const manual = useSearchParams().get("manual") === "1";
   const { s, set } = useStore();
+  const { t, dir } = useT();
   const toast = useToast();
   const bill = s.readings.find((r) => r.source === "bill");
   const last = s.readings[s.readings.length - 1];
@@ -43,32 +45,32 @@ function ReadingScreen() {
   };
 
   const confirm = () => {
-    if (!complete) { setError("Enter all 5 digits of the reading."); return; }
-    if (last && num < last.value) { setError(`This is lower than your last reading (${pad5(last.value)}). Please check the digits.`); return; }
+    if (!complete) { setError(t("Enter all 5 digits of the reading.")); return; }
+    if (last && num < last.value) { setError(t("This is lower than your last reading ({r}). Please check the digits.", { r: pad5(last.value) })); return; }
     const readings = [...s.readings, { value: num, date: now, source: manual ? ("typed" as const) : ("photo" as const) }];
     set({ readings, pendingPhoto: null });
     const u = usage(readings);
     setSaved(true);
-    toast.show(`Reading saved. ${u?.used ?? 0} units used, ${u?.left ?? 0} left before 200.`);
+    toast.show(t("Reading saved. {u} units used, {l} left before 200.", { u: u?.used ?? 0, l: u?.left ?? 0 }));
     setTimeout(() => router.push("/home"), 2000);
   };
 
   return (
-    <main className="screen">
-      <TopBar title="Check the reading" back="/camera?mode=meter" />
+    <main className="screen" dir={dir}>
+      <TopBar title={t("Check the reading")} back="/camera?mode=meter" />
       <div className="content">
         {!manual && (
           <div className="row">
             {s.pendingPhoto
               ? <img src={s.pendingPhoto} alt="Your meter photo" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8 }} />
               : <div style={{ width: 56, height: 56, borderRadius: 8, background: "var(--n-300)" }} />}
-            <p className="t-small sub">Photo taken {timeLabel(now)}</p>
+            <p className="t-small sub">{t("Photo taken {time}", { time: timeLabel(now) })}</p>
           </div>
         )}
         <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
-            <h2 className="t-h2">{manual ? "Type your reading" : "Is this your reading?"}</h2>
-            <p className="t-small sub">{manual ? "Type the 5 numbers next to kWh on your meter." : "We read this number from your photo. Check each digit."}</p>
+            <h2 className="t-h2">{manual ? t("Type your reading") : t("Is this your reading?")}</h2>
+            <p className="t-small sub">{manual ? t("Type the 5 numbers next to kWh on your meter.") : t("We read this number from your photo. Check each digit.")}</p>
           </div>
           <div className="row" style={{ justifyContent: "center", gap: 8 }}>
             {digits.map((d, i) => (
@@ -84,27 +86,27 @@ function ReadingScreen() {
             <p className="help error" role="alert" style={{ justifyContent: "center", textAlign: "center" }}><XCircle size={14} style={{ flex: "none" }} />{error}</p>
           ) : unsure !== null ? (
             <p className="t-caption" style={{ color: "var(--careful)", display: "flex", gap: 4, alignItems: "center", justifyContent: "center" }}>
-              <AlertTriangle size={14} />Not sure about the {["1st", "2nd", "3rd", "4th", "5th"][unsure]} digit. Tap it to fix.
+              <AlertTriangle size={14} />{t("Not sure about the {d} digit. Tap it to fix.", { d: t(["1st", "2nd", "3rd", "4th", "5th"][unsure]) })}
             </p>
           ) : null}
         </section>
         {bill && (
           <section className="card t-small" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <p className="muted">Last bill reading</p>
-            <p style={{ fontWeight: 600 }}>{pad5(bill.value)} on {dateLabel(bill.date)}</p>
+            <p className="muted">{t("Last bill reading")}</p>
+            <p style={{ fontWeight: 600 }}>{t("{r} on {d}", { r: pad5(bill.value), d: dateLabel(bill.date) })}</p>
           </section>
         )}
         {used !== null && used >= 0 && (
           <section className="card t-small" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <p style={{ fontWeight: 600 }}>{used} units used since your last bill</p>
-            <p className="muted">{Math.max(0, 200 - used)} units left before 200</p>
+            <p style={{ fontWeight: 600 }}>{t("{n} units used since your last bill", { n: used })}</p>
+            <p className="muted">{t("{n} units left before 200", { n: Math.max(0, 200 - used) })}</p>
           </section>
         )}
       </div>
       <div className="controls">
-        <Button onClick={confirm} disabled={saved}>Confirm</Button>
-        <Button kind="secondary" onClick={() => router.push("/camera?mode=meter")}>Retake photo</Button>
-        {!manual && <Button kind="link" onClick={() => { setDigits(Array(5).fill("")); setUnsure(null); setError(""); router.replace("/reading?manual=1"); setTimeout(() => boxes.current[0]?.focus(), 50); }}>Type it myself</Button>}
+        <Button onClick={confirm} disabled={saved}>{t("Confirm")}</Button>
+        <Button kind="secondary" onClick={() => router.push("/camera?mode=meter")}>{t("Retake photo")}</Button>
+        {!manual && <Button kind="link" onClick={() => { setDigits(Array(5).fill("")); setUnsure(null); setError(""); router.replace("/reading?manual=1"); setTimeout(() => boxes.current[0]?.focus(), 50); }}>{t("Type it myself")}</Button>}
       </div>
       {toast.node}
     </main>
