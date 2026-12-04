@@ -58,7 +58,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. The app is designed for a phone screen; on a laptop it is shown in a phone-sized frame.
+Open <http://localhost:3000>, or try the live app at **<https://roshan-peach.vercel.app/>**. The app is designed for a phone screen; on a laptop it is shown in a phone-sized frame.
 
 **Test login:** any 11-digit number starting with `03` (for example `03001234567`), then the code **`123456`**. You can also tap **Continue as guest**.
 
