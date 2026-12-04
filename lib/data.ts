@@ -52,8 +52,8 @@ export function sampleBill(): Bill {
     periodDays: 30,
     charges: [
       { key: "cost", name: "Cost of electricity", full: "Cost of electricity", amount: 2140, meaning: "The price of the units you used this month, worked out with your slab rate.", change: "same as last month" },
-      { key: "fpa", name: "FPA", full: "FPA – Fuel Price Adjustment", amount: 312, meaning: "An extra charge added when the cost of fuel used to make electricity changes. It can go up or down each month.", change: "up Rs 40 from last month" },
-      { key: "gst", name: "GST", full: "GST – General Sales Tax", amount: 410, meaning: "A government sales tax added on top of your electricity cost.", change: "same as last month" },
+      { key: "fpa", name: "FPA", full: "FPA - Fuel Price Adjustment", amount: 312, meaning: "An extra charge added when the cost of fuel used to make electricity changes. It can go up or down each month.", change: "up Rs 40 from last month" },
+      { key: "gst", name: "GST", full: "GST - General Sales Tax", amount: 410, meaning: "A government sales tax added on top of your electricity cost.", change: "same as last month" },
       { key: "ed", name: "Electricity Duty", full: "Electricity Duty", amount: 35, meaning: "A small provincial duty charged on every electricity bill.", change: "same as last month" },
       { key: "tv", name: "TV fee", full: "TV fee", amount: 35, meaning: "A fixed fee for PTV that is collected through the electricity bill.", change: "same as last month" },
     ],

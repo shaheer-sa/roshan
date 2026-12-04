@@ -78,7 +78,7 @@ export default function Home() {
 
         <section className="card">
           <p className="t-h1">About {u.forecast} units expected</p>
-          <p className="t-caption muted">could be {u.low}–{u.high}</p>
+          <p className="t-caption muted">could be {u.low}-{u.high}</p>
           <Link href="/usage" className="t-small" style={{ color: "var(--primary-600)", fontWeight: 600, display: "inline-block", marginTop: 6, minHeight: 24 }}>See usage ›</Link>
         </section>
 
@@ -89,7 +89,7 @@ export default function Home() {
           </div>
           <div className="card" style={{ padding: 12 }}>
             <p className="t-caption muted">Expected bill</p>
-            <p className="t-h2">{bill ? `Rs ${bill.toLocaleString("en-PK")}` : "—"}</p>
+            <p className="t-h2">{bill ? `Rs ${bill.toLocaleString("en-PK")}` : "-"}</p>
           </div>
         </div>
 

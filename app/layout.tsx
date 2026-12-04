@@ -11,7 +11,7 @@ import { StoreProvider } from "@/lib/store";
 import { OfflineBanner } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Roshan — Know your units before the bill comes",
+  title: "Roshan - Know your units before the bill comes",
   description: "Track meter readings, stay under the 200-unit slab, understand every bill charge and catch billing errors.",
 };
 

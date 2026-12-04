@@ -7,7 +7,7 @@ import { Button, TopBar } from "@/components/ui";
 
 const slides = [
   { icon: Gauge, title: "See your units every day", text: "Watch your meter read live before the bill arrives" },
-  { icon: FileText, title: "Understand every charge", text: "FPA, GST, Electricity Duty — we explain each line" },
+  { icon: FileText, title: "Understand every charge", text: "FPA, GST, Electricity Duty - we explain each line" },
   { icon: Bell, title: "Get a warning before 200", text: "Stay in the protected slab and keep your bill low" },
 ];
 

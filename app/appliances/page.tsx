@@ -50,7 +50,7 @@ export default function Appliances() {
             <section className="list">
               {list.map((a) => (
                 <div key={a.id} className="lrow">
-                  <div><p style={{ fontWeight: 600 }}>{a.label}</p><p className="t-caption muted">{a.detail} · {a.hours} h a day</p></div>
+                  <div><p style={{ fontWeight: 600 }}>{a.label}</p><p className="t-caption muted">{a.detail} - {a.hours} h a day</p></div>
                   <div className="row"><span style={{ fontWeight: 600 }}>{applianceUnits(a)} units</span>
                     <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label={`Remove ${a.label}`} onClick={() => setRemove(a)}><Trash2 size={18} color="var(--n-500)" /></button></div>
                 </div>

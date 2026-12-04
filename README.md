@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/cover.png" alt="Roshan — Know your units before the bill comes" width="100%"></p>
+<p align="center"><img src="docs/cover.png" alt="Roshan - Know your units before the bill comes" width="100%"></p>
 
-<h1 align="center">Roshan · روشن</h1>
+<h1 align="center">Roshan (روشن)</h1>
 <p align="center"><b>Know your units before the bill comes.</b></p>
 <p align="center">
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs">
@@ -9,7 +9,7 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-1e4fd8">
 </p>
 
-Roshan is a mobile-first web app that helps Pakistani households keep their electricity use under control. In Pakistan, a household that stays at or below **200 units** a month pays the much cheaper *protected* tariff — one unit over and the whole bill jumps. Most families only find out how many units they used when the bill arrives.
+Roshan is a mobile-first web app that helps Pakistani households keep their electricity use under control. In Pakistan, a household that stays at or below **200 units** a month pays the much cheaper *protected* tariff - one unit over and the whole bill jumps. Most families only find out how many units they used when the bill arrives.
 
 Roshan lets the household photograph the meter, see units used and units left before 200, get a forecast for the month, plan appliance hours, understand every charge on the bill, and check the bill against their own dated meter photos before paying.
 
@@ -25,20 +25,20 @@ Roshan lets the household photograph the meter, see units used and units left be
 
 ## Features
 
-**Core task 1 — Record a meter reading**
+**Core task 1 - Record a meter reading**
 - Live camera with a guide frame and a “Which number should I photograph?” help sheet
 - Blurry photos are rejected on the device (variance of the Laplacian), with a clear message
 - The reading is shown digit by digit, the uncertain digit is highlighted, and a reading lower than the last one is blocked
 - Camera permission denied → “Open Settings” or “Type it myself”
 
-**Core task 2 — Check a bill**
+**Core task 2 - Check a bill**
 - Photograph the bill, confirm the details (the uncertain field must be checked first)
 - The bill is compared with the household’s own dated meter photo: meter number, present reading and billing period
 - The result comes first (“Your bill is 57 units too high”), then each check with the evidence
 - A four-step complaint guide that prepares the evidence and complaint text to share
 
-**Core task 3 — Plan appliance use**
-- Add appliances with type, size, inverter and hours per day (0–24, validated)
+**Core task 3 - Plan appliance use**
+- Add appliances with type, size, inverter and hours per day (0-24, validated)
 - A day planner where each block can be dragged, or changed with − / + buttons
 - Expected units and the Safe / Careful / Danger status update instantly
 
@@ -76,7 +76,7 @@ The app starts with a sample household (readings, a recent bill and five applian
 | --- | --- |
 | Units used | Latest reading − reading on the last bill |
 | Forecast | Units used + (average daily use over the last 7 days × days left in the 30-day cycle), shown with a range |
-| Status | **Safe** below 200 · **Careful** 200–210 · **Danger** above 210 or once 200 is passed |
+| Status | **Safe** below 200, **Careful** from 200 to 210, **Danger** above 210 or once 200 is passed |
 | Expected bill | Forecast × average rupees per unit on the last bill |
 | Appliance units | kW × count × hours per day × 30 |
 
@@ -139,7 +139,7 @@ Inter for English and Noto Nastaliq Urdu for Urdu. Every status uses a word and 
 | **Hassan Amir** | 24F-0661 | S1 Splash and Language, S2 Onboarding, S3 Sign-up / Login, S14 Alerts, S15 Profile |
 | **Moeen Arshad** | 24F-0511 | S4 Home, S8 Usage History, S9 My Appliances, S10 Appliance Planner, S13 Complaint Guide |
 
-FAST NUCES · Applied Human Computer Interaction (CS3014) · Fall 2026
+FAST NUCES, Applied Human Computer Interaction (CS3014), Fall 2026
 
 ## Current limitations
 
