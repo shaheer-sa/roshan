@@ -1,0 +1,51 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Bell, FileText, Gauge } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { Button, TopBar } from "@/components/ui";
+
+const slides = [
+  { icon: Gauge, title: "See your units every day", text: "Watch your meter read live before the bill arrives" },
+  { icon: FileText, title: "Understand every charge", text: "FPA, GST, Electricity Duty — we explain each line" },
+  { icon: Bell, title: "Get a warning before 200", text: "Stay in the protected slab and keep your bill low" },
+];
+
+// S2 Onboarding
+export default function Onboarding() {
+  const [i, setI] = useState(0);
+  const router = useRouter();
+  const { set } = useStore();
+  const finish = () => { set({ onboarded: true }); router.push("/login"); };
+  const S = slides[i];
+  return (
+    <main className="screen" style={{ background: "white" }}>
+      {i > 0 ? <TopBar title="" back={true} /> : <div style={{ height: 56 }} />}
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center" }}>
+        <div style={{ width: 160, height: 160, borderRadius: 32, background: "var(--primary-50)", display: "grid", placeItems: "center", color: "var(--primary-600)" }}>
+          <S.icon size={72} />
+        </div>
+        <h1 className="t-h1" style={{ marginTop: 16 }}>{S.title}</h1>
+        <p className="t-body sub" style={{ maxWidth: 280 }}>{S.text}</p>
+        <div className="row" aria-label={`Slide ${i + 1} of 3`} style={{ marginTop: 8 }}>
+          {slides.map((_, k) => (
+            <span key={k} style={{ width: k === i ? 24 : 8, height: 8, borderRadius: 4, background: k === i ? "var(--primary-600)" : "var(--n-300)", transition: "width .2s" }} />
+          ))}
+        </div>
+      </div>
+      <div className="controls" style={{ background: "white" }}>
+        {i < 2 ? (
+          <>
+            <Button onClick={() => setI(i + 1)}>Next</Button>
+            <Button kind="link" onClick={finish}>Skip</Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={finish}>Get started</Button>
+            <Button kind="link" onClick={finish}>Add my bill later</Button>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
