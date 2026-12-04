@@ -300,5 +300,8 @@
   "{n} units left before 200": "200 سے پہلے {n} یونٹ باقی",
   "About {n} units expected": "تقریباً {n} یونٹ متوقع",
   "could be {a}-{b}": "{a} سے {b} تک ہو سکتے ہیں",
-  "last photo: {time}": "آخری تصویر: {time}"
+  "last photo: {time}": "آخری تصویر: {time}",
+  "What are you photographing?": "آپ کس چیز کی تصویر لے رہے ہیں؟",
+  "Tip: tap the lock icon in the address bar, set Camera to Allow, then tap Open Settings again.": "مشورہ: ایڈریس بار میں تالے کے نشان پر ٹیپ کریں، کیمرہ کو اجازت دیں، پھر دوبارہ 'سیٹنگز کھولیں' پر ٹیپ کریں۔",
+  "Reading your bill…": "آپ کا بل پڑھا جا رہا ہے…"
 }

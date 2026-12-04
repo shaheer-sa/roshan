@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { BLUR_THRESHOLD, sharpness } from "@/lib/calc";
 import { scannedBill } from "@/lib/data";
 import { Button } from "@/components/ui";
+import { useT } from "@/lib/i18n";
 
 type Phase = "starting" | "live" | "denied" | "reading" | "blurry";
 
@@ -13,6 +14,7 @@ function CameraScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const { set } = useStore();
+  const { t, dir } = useT();
   const [mode, setMode] = useState<"meter" | "bill">(params.get("mode") === "bill" ? "bill" : "meter");
   const [phase, setPhase] = useState<Phase>("starting");
   const [help, setHelp] = useState(false);
@@ -66,15 +68,15 @@ function CameraScreen() {
     img.src = URL.createObjectURL(f);
   };
 
-  const hint = mode === "meter" ? "Wait for the number marked kWh, then take the photo." : "Fit the whole bill inside the frame";
+  const hint = mode === "meter" ? t("Wait for the number marked kWh, then take the photo.") : t("Fit the whole bill inside the frame");
 
   return (
-    <main className="screen" style={{ background: "#0b0f19", color: "white", position: "relative" }}>
+    <main className="screen" dir={dir} style={{ background: "#0b0f19", color: "white", position: "relative" }}>
       <header className="row" style={{ padding: "8px 8px 0", gap: 8 }}>
         <button className="iconbtn" style={{ color: "white" }} aria-label="Back" onClick={() => router.back()}><ArrowLeft size={24} /></button>
-        <div className="seg dark" style={{ flex: 1, marginRight: 56 }} role="group" aria-label="What are you photographing?">
-          <button aria-pressed={mode === "bill"} onClick={() => { setMode("bill"); if (phase === "blurry") setPhase("live"); }}>Bill</button>
-          <button aria-pressed={mode === "meter"} onClick={() => { setMode("meter"); if (phase === "blurry") setPhase("live"); }}>Meter</button>
+        <div className="seg dark" style={{ flex: 1, marginRight: 56 }} role="group" aria-label={t("What are you photographing?")}>
+          <button aria-pressed={mode === "bill"} onClick={() => { setMode("bill"); if (phase === "blurry") setPhase("live"); }}>{t("Bill")}</button>
+          <button aria-pressed={mode === "meter"} onClick={() => { setMode("meter"); if (phase === "blurry") setPhase("live"); }}>{t("Meter")}</button>
         </div>
       </header>
 
@@ -86,26 +88,26 @@ function CameraScreen() {
         {phase === "denied" && (
           <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
             <Camera size={40} />
-            <h2 className="t-h2">Roshan needs your camera to read the meter</h2>
-            <p className="t-body" style={{ opacity: 0.85 }}>Allow camera access in Settings, or type the reading yourself.</p>
+            <h2 className="t-h2">{t("Roshan needs your camera to read the meter")}</h2>
+            <p className="t-body" style={{ opacity: 0.85 }}>{t("Allow camera access in Settings, or type the reading yourself.")}</p>
             <div style={{ width: 280, display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-              <Button onClick={start}>Open Settings</Button>
-              <Button kind="link" style={{ color: "white" }} onClick={() => router.push(mode === "meter" ? "/reading?manual=1" : "/bill/details?manual=1")}>Type it myself</Button>
+              <Button onClick={start}>{t("Open Settings")}</Button>
+              <Button kind="link" style={{ color: "white" }} onClick={() => router.push(mode === "meter" ? "/reading?manual=1" : "/bill/details?manual=1")}>{t("Type it myself")}</Button>
             </div>
-            <p className="t-caption" style={{ opacity: 0.7, maxWidth: 280 }}>Tip: tap the lock icon in the address bar, set Camera to Allow, then tap Open Settings again.</p>
+            <p className="t-caption" style={{ opacity: 0.7, maxWidth: 280 }}>{t("Tip: tap the lock icon in the address bar, set Camera to Allow, then tap Open Settings again.")}</p>
           </div>
         )}
         {phase === "reading" && (
           <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }} role="status">
             <span className="spin" style={{ width: 36, height: 36 }} />
-            <p className="t-body" style={{ fontWeight: 600 }}>{mode === "meter" ? "Reading your meter…" : "Reading your bill…"}</p>
+            <p className="t-body" style={{ fontWeight: 600 }}>{mode === "meter" ? t("Reading your meter…") : t("Reading your bill…")}</p>
           </div>
         )}
       </div>
 
       {phase === "blurry" && (
         <div role="alert" className="row" style={{ margin: "0 16px", padding: 12, borderRadius: 12, background: "var(--danger)", gap: 10 }}>
-          <XCircle size={20} /> <span className="t-small" style={{ fontWeight: 600 }}>Photo too blurry. Hold steady and try again.</span>
+          <XCircle size={20} /> <span className="t-small" style={{ fontWeight: 600 }}>{t("Photo too blurry. Hold steady and try again.")}</span>
         </div>
       )}
 
@@ -118,7 +120,7 @@ function CameraScreen() {
               style={{ width: 72, height: 72, borderRadius: 36, background: "white", border: "5px solid rgba(255,255,255,.35)", backgroundClip: "padding-box" }} />
             <span style={{ width: 48 }} />
           </div>
-          <button className="t-small" style={{ color: "#93c5fd", fontWeight: 600, minHeight: 40 }} onClick={() => setHelp(true)}>Which number should I photograph?</button>
+          <button className="t-small" style={{ color: "#93c5fd", fontWeight: 600, minHeight: 40 }} onClick={() => setHelp(true)}>{t("Which number should I photograph?")}</button>
           <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => fromFile(e.target.files?.[0])} />
         </div>
       )}
@@ -127,17 +129,17 @@ function CameraScreen() {
         <div className="sheet-scrim" onClick={() => setHelp(false)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="help-t" onClick={(e) => e.stopPropagation()} style={{ color: "var(--n-900)" }}>
             <span className="handle" />
-            <h2 id="help-t" className="t-h2">Which number should I photograph?</h2>
+            <h2 id="help-t" className="t-h2">{t("Which number should I photograph?")}</h2>
             <div className="row" style={{ justifyContent: "center", gap: 6, padding: 16, background: "var(--n-900)", borderRadius: 12 }}>
               {"04285".split("").map((d, i) => <span key={i} style={{ width: 34, height: 44, display: "grid", placeItems: "center", background: "#1f2937", color: "#a3e635", fontSize: 24, fontFamily: "monospace", borderRadius: 4 }}>{d}</span>)}
               <span style={{ color: "#a3e635", fontWeight: 700, marginLeft: 6 }}>kWh</span>
             </div>
             <ul className="t-body" style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
-              <li>Photograph the number with kWh next to it.</li>
-              <li>Some meters show several numbers in turn. Wait until kWh appears.</li>
-              <li>Hold the phone steady and use the flash in dark places.</li>
+              <li>{t("Photograph the number with kWh next to it.")}</li>
+              <li>{t("Some meters show several numbers in turn. Wait until kWh appears.")}</li>
+              <li>{t("Hold the phone steady and use the flash in dark places.")}</li>
             </ul>
-            <Button onClick={() => setHelp(false)}>Got it</Button>
+            <Button onClick={() => setHelp(false)}>{t("Got it")}</Button>
           </div>
         </div>
       )}
