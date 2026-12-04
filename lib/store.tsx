@@ -76,6 +76,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    document.documentElement.lang = s.lang === "ur" ? "ur" : "en";
+    document.documentElement.dir = s.lang === "ur" ? "rtl" : "ltr";
+  }, [s.lang]);
+
+  useEffect(() => {
     if (!ready) return;
     try {
       const { pendingPhoto, ...rest } = s; // photos are not kept between visits
