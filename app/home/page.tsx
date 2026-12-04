@@ -9,11 +9,13 @@ import { timeLabel } from "@/lib/data";
 import { Banner, BellButton, BottomNav, Button, EmptyState, StatusBadge } from "@/components/ui";
 import { SlabGauge } from "@/components/gauge";
 import { alertsFor } from "@/lib/alerts";
+import { useT } from "@/lib/i18n";
 
 // S4 Home Dashboard
 export default function Home() {
   const { s, ready } = useStore();
   const router = useRouter();
+  const { t, dir } = useT();
   const [hideBanner, setHideBanner] = useState(false);
   const u = usage(s.readings);
   const latest = s.readings[s.readings.length - 1];
@@ -22,7 +24,7 @@ export default function Home() {
 
   const header = (
     <header className="between" style={{ padding: "12px 16px", background: "white", borderBottom: "1px solid var(--n-300)" }}>
-      <h1 className="t-h2">Assalam o Alaikum</h1>
+      <h1 className="t-h2">{t("Assalam o Alaikum")}</h1>
       <div className="row">
         <BellButton count={unread} />
         <Link href="/profile" aria-label="Profile" style={{ width: 36, height: 36, borderRadius: 18, background: "var(--primary-50)", color: "var(--primary-700)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 13 }}>AR</Link>
@@ -32,7 +34,7 @@ export default function Home() {
 
   if (!ready) {
     return (
-      <main className="screen" aria-busy="true">
+      <main className="screen" dir={dir} aria-busy="true">
         {header}
         <div className="content">
           <div className="skel" style={{ height: 210 }} />
@@ -46,10 +48,10 @@ export default function Home() {
 
   if (!u) {
     return (
-      <main className="screen">
+      <main className="screen" dir={dir}>
         {header}
-        <EmptyState icon={<Camera size={32} />} title="No readings yet" text="Take your first meter photo to see your units."
-          action={<Button onClick={() => router.push("/camera?mode=meter")}><Camera size={20} />Take meter photo</Button>} />
+        <EmptyState icon={<Camera size={32} />} title={t("No readings yet")} text={t("Take your first meter photo to see your units.")}
+          action={<Button onClick={() => router.push("/camera?mode=meter")}><Camera size={20} />{t("Take meter photo")}</Button>} />
         <BottomNav />
       </main>
     );
@@ -57,45 +59,45 @@ export default function Home() {
 
   const bill = expectedBill(u.forecast, s.bill);
   return (
-    <main className="screen">
+    <main className="screen" dir={dir}>
       {header}
       <div className="content">
         {daysOld > 7 ? (
-          <Banner type="warning" title={`Last updated ${daysOld} days ago`} onClick={() => router.push("/camera?mode=meter")}>
-            Take a new photo to keep your units correct.
+          <Banner type="warning" title={t("Last updated {n} days ago", { n: daysOld })} onClick={() => router.push("/camera?mode=meter")}>
+            {t("Take a new photo to keep your units correct.")}
           </Banner>
         ) : u.forecast >= 200 && !hideBanner && s.settings.warning200 ? (
-          <Banner type={u.status === "Danger" ? "error" : "warning"} title={`You may reach ${u.forecast} units`} onClose={() => setHideBanner(true)} onClick={() => router.push("/planner")}>
-            Plan your AC hours to stay under 200
+          <Banner type={u.status === "Danger" ? "error" : "warning"} title={t("You may reach {n} units", { n: u.forecast })} onClose={() => setHideBanner(true)} onClick={() => router.push("/planner")}>
+            {t("Plan your AC hours to stay under 200")}
           </Banner>
         ) : null}
 
         <section className="card" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-          <SlabGauge used={u.used} status={u.status} />
+          <SlabGauge used={u.used} status={u.status} label={t("units used")} />
           <StatusBadge status={u.status} />
-          <p className="t-small" style={{ fontWeight: 600 }}>{u.left} units left before 200</p>
+          <p className="t-small" style={{ fontWeight: 600 }}>{t("{n} units left before 200", { n: u.left })}</p>
         </section>
 
         <section className="card">
-          <p className="t-h1">About {u.forecast} units expected</p>
-          <p className="t-caption muted">could be {u.low}-{u.high}</p>
-          <Link href="/usage" className="t-small" style={{ color: "var(--primary-600)", fontWeight: 600, display: "inline-block", marginTop: 6, minHeight: 24 }}>See usage ›</Link>
+          <p className="t-h1">{t("About {n} units expected", { n: u.forecast })}</p>
+          <p className="t-caption muted">{t("could be {a}-{b}", { a: u.low, b: u.high })}</p>
+          <Link href="/usage" className="t-small" style={{ color: "var(--primary-600)", fontWeight: 600, display: "inline-block", marginTop: 6, minHeight: 24 }}>{t("See usage ›")}</Link>
         </section>
 
         <div className="grid2">
           <div className="card" style={{ padding: 12 }}>
-            <p className="t-caption muted">Days to reading</p>
+            <p className="t-caption muted">{t("Days to reading")}</p>
             <p className="t-h2">{u.daysLeft}</p>
           </div>
           <div className="card" style={{ padding: 12 }}>
-            <p className="t-caption muted">Expected bill</p>
+            <p className="t-caption muted">{t("Expected bill")}</p>
             <p className="t-h2">{bill ? `Rs ${bill.toLocaleString("en-PK")}` : "-"}</p>
           </div>
         </div>
 
-        <Button onClick={() => router.push("/camera?mode=meter")}><Camera size={20} />Take meter photo</Button>
-        <Button kind="secondary" onClick={() => router.push("/camera?mode=bill")}><FilePlus2 size={20} />Add new bill</Button>
-        {latest && <p className="t-caption muted" style={{ textAlign: "center" }}>last photo: {timeLabel(latest.date)}</p>}
+        <Button onClick={() => router.push("/camera?mode=meter")}><Camera size={20} />{t("Take meter photo")}</Button>
+        <Button kind="secondary" onClick={() => router.push("/camera?mode=bill")}><FilePlus2 size={20} />{t("Add new bill")}</Button>
+        {latest && <p className="t-caption muted" style={{ textAlign: "center" }}>{t("last photo: {time}", { time: timeLabel(latest.date) })}</p>}
       </div>
       <BottomNav />
     </main>

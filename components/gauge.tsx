@@ -3,7 +3,7 @@ import type { Status } from "@/lib/calc";
 const color: Record<Status, string> = { Safe: "var(--safe)", Careful: "var(--careful)", Danger: "var(--danger)" };
 
 /** Half-circle slab gauge from 0 to 200 units. */
-export function SlabGauge({ used, status }: { used: number; status: Status }) {
+export function SlabGauge({ used, status, label = "units used" }: { used: number; status: Status; label?: string }) {
   const r = 80, cx = 100, cy = 100, len = Math.PI * r;
   const pct = Math.min(1, used / 200);
   const arc = `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
@@ -12,7 +12,7 @@ export function SlabGauge({ used, status }: { used: number; status: Status }) {
       <path d={arc} fill="none" stroke="var(--n-300)" strokeWidth="16" strokeLinecap="round" />
       <path d={arc} fill="none" stroke={color[status]} strokeWidth="16" strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} />
       <text x="100" y="92" textAnchor="middle" fontSize="34" fontWeight="700" fill="var(--n-900)">{used}</text>
-      <text x="100" y="112" textAnchor="middle" fontSize="12" fill="var(--n-500)">units used</text>
+      <text x="100" y="112" textAnchor="middle" fontSize="12" fill="var(--n-500)">{label}</text>
       <text x="20" y="118" textAnchor="middle" fontSize="11" fill="var(--n-500)">0</text>
       <text x="180" y="118" textAnchor="middle" fontSize="11" fill="var(--n-500)">200</text>
     </svg>

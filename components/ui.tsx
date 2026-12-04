@@ -6,6 +6,7 @@ import {
   AlertTriangle, ArrowLeft, Bell, CheckCircle2, ChartColumn, FileText, Home, Info, Plug, WifiOff, XCircle,
 } from "lucide-react";
 import type { Status } from "@/lib/calc";
+import { useT } from "@/lib/i18n";
 
 export function TopBar({ title, back, action }: { title: string; back?: string | true | (() => void); action?: React.ReactNode }) {
   const router = useRouter();
@@ -30,6 +31,7 @@ const tabs = [
 ];
 export function BottomNav() {
   const path = usePathname();
+  const { t } = useT();
   return (
     <nav className="bnav" aria-label="Main">
       {tabs.map(({ href, label, icon: Icon }) => {
@@ -37,7 +39,7 @@ export function BottomNav() {
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined}>
             <Icon size={22} strokeWidth={active ? 2.4 : 2} />
-            {label}
+            {t(label)}
           </Link>
         );
       })}
@@ -55,10 +57,11 @@ export function Button({ kind = "primary", loading, children, disabled, ...rest 
 }
 
 export function StatusBadge({ status }: { status: Status }) {
+  const { t } = useT();
   const Icon = status === "Safe" ? CheckCircle2 : status === "Careful" ? AlertTriangle : XCircle;
   return (
     <span className={`badge ${status}`}>
-      <Icon size={14} /> {status}
+      <Icon size={14} /> {t(status)}
     </span>
   );
 }

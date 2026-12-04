@@ -293,5 +293,12 @@
   "Sent to {phone}": "{phone} پر بھیجا گیا",
   "For this demo the code is {code}.": "اس ڈیمو میں کوڈ {code} ہے۔",
   "Send a new code": "نیا کوڈ بھیجیں",
-  "Resend code in {time}": "{time} میں دوبارہ کوڈ بھیجیں"
+  "Resend code in {time}": "{time} میں دوبارہ کوڈ بھیجیں",
+  "Assalam o Alaikum": "السلام علیکم",
+  "Last updated {n} days ago": "آخری بار {n} دن پہلے اپ ڈیٹ ہوا",
+  "You may reach {n} units": "آپ {n} یونٹ تک پہنچ سکتے ہیں",
+  "{n} units left before 200": "200 سے پہلے {n} یونٹ باقی",
+  "About {n} units expected": "تقریباً {n} یونٹ متوقع",
+  "could be {a}-{b}": "{a} سے {b} تک ہو سکتے ہیں",
+  "last photo: {time}": "آخری تصویر: {time}"
 }
