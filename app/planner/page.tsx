@@ -1,0 +1,99 @@
+"use client";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Minus, Plus } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { applianceUnits, status, totalUnits } from "@/lib/calc";
+import type { Appliance } from "@/lib/data";
+import { BottomNav, Button, StatusBadge, TopBar, useToast } from "@/components/ui";
+
+const HOURS = ["6 PM", "7 PM", "8 PM", "9 PM", "10 PM", "11 PM", "12 AM", "1 AM", "2 AM", "3 AM", "4 AM", "5 AM"];
+
+// S10 Appliance Planner
+export default function Planner() {
+  const router = useRouter();
+  const { s, set } = useStore();
+  const toast = useToast();
+  const [plan, setPlan] = useState<Appliance[]>(s.appliances);
+  const track = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: string; startX: number; startH: number } | null>(null);
+
+  const total = totalUnits(plan);
+  const st = status(0, total);
+  const setHours = (id: string, h: number) => setPlan((p) => p.map((a) => (a.id === id ? { ...a, hours: Math.max(0, Math.min(24, Math.round(h * 2) / 2)) } : a)));
+
+  const onDown = (e: React.PointerEvent, a: Appliance) => {
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    drag.current = { id: a.id, startX: e.clientX, startH: a.hours };
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (!drag.current || !track.current) return;
+    const perHour = track.current.clientWidth / 12;
+    setHours(drag.current.id, drag.current.startH + (e.clientX - drag.current.startX) / perHour);
+  };
+  const save = () => {
+    set({ appliances: plan });
+    toast.show("Plan saved");
+    setTimeout(() => router.push("/home"), 1500);
+  };
+
+  if (!plan.length) {
+    return (
+      <main className="screen"><TopBar title="Plan your day" back="/appliances" />
+        <div className="empty"><p className="t-body sub">Add appliances first to plan their hours.</p>
+          <div style={{ width: 280 }}><Button onClick={() => router.push("/appliances")}>Add appliance</Button></div></div>
+        <BottomNav /></main>
+    );
+  }
+
+  return (
+    <main className="screen">
+      <TopBar title="Plan your day" back="/appliances" />
+      <div className="content">
+        <section className="card between" aria-live="polite">
+          <div><p className="t-caption muted">Expected usage</p><p className="t-h1">About {total} units</p></div>
+          <StatusBadge status={st} />
+        </section>
+        <section className="card" style={{ padding: 12 }}>
+          <div className="row" style={{ marginLeft: 92, justifyContent: "space-between" }} aria-hidden>
+            {HOURS.filter((_, i) => i % 2 === 0).map((h) => <span key={h} className="t-caption muted" style={{ fontSize: 10 }}>{h}</span>)}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }} onPointerMove={onMove} onPointerUp={() => (drag.current = null)}>
+            {plan.map((a) => {
+              const shown = Math.min(12, a.hours);
+              return (
+                <div key={a.id} className="row" style={{ gap: 8 }}>
+                  <span className="t-caption" style={{ width: 84, fontWeight: 600 }}>{a.label}</span>
+                  <div ref={a.id === plan[0].id ? track : undefined} style={{ flex: 1, height: 36, background: "var(--n-100)", borderRadius: 8, position: "relative" }}>
+                    <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${(shown / 12) * 100}%`, minWidth: 40, background: a.type === "AC" ? "var(--primary-600)" : "var(--primary-50)", color: a.type === "AC" ? "white" : "var(--primary-700)", borderRadius: 8, display: "flex", alignItems: "center", paddingLeft: 8, fontSize: 12, fontWeight: 600 }}>
+                      {a.hours} h
+                      <span role="slider" tabIndex={0} aria-label={`${a.label} hours`} aria-valuemin={0} aria-valuemax={24} aria-valuenow={a.hours}
+                        onPointerDown={(e) => onDown(e, a)} onKeyDown={(e) => { if (e.key === "ArrowRight") setHours(a.id, a.hours + 0.5); if (e.key === "ArrowLeft") setHours(a.id, a.hours - 0.5); }}
+                        style={{ position: "absolute", right: -6, top: 4, bottom: 4, width: 14, borderRadius: 6, background: "white", border: "2px solid var(--primary-600)", cursor: "ew-resize", touchAction: "none" }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="t-caption muted" style={{ marginTop: 12 }}>Drag the ends of a block to change hours</p>
+        </section>
+        <section className="list">
+          {plan.map((a) => (
+            <div key={a.id} className="lrow">
+              <div><p className="t-small" style={{ fontWeight: 600 }}>{a.label}</p><p className="t-caption muted">{applianceUnits(a)} units a month</p></div>
+              <div className="row">
+                <button className="iconbtn" style={{ width: 40, height: 40, border: "1px solid var(--n-300)" }} aria-label={`Less time for ${a.label}`} onClick={() => setHours(a.id, a.hours - 0.5)}><Minus size={18} /></button>
+                <span style={{ width: 48, textAlign: "center", fontWeight: 600 }}>{a.hours} h</span>
+                <button className="iconbtn" style={{ width: 40, height: 40, border: "1px solid var(--n-300)" }} aria-label={`More time for ${a.label}`} onClick={() => setHours(a.id, a.hours + 0.5)}><Plus size={18} /></button>
+              </div>
+            </div>
+          ))}
+        </section>
+      </div>
+      <div className="controls"><Button onClick={save}>Save plan</Button></div>
+      <BottomNav />
+      {toast.node}
+    </main>
+  );
+}
