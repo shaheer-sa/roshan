@@ -1,0 +1,151 @@
+"use client";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Camera, ImageUp, XCircle } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { BLUR_THRESHOLD, sharpness } from "@/lib/calc";
+import { scannedBill } from "@/lib/data";
+import { Button } from "@/components/ui";
+
+type Phase = "starting" | "live" | "denied" | "reading" | "blurry";
+
+function CameraScreen() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const { set } = useStore();
+  const [mode, setMode] = useState<"meter" | "bill">(params.get("mode") === "bill" ? "bill" : "meter");
+  const [phase, setPhase] = useState<Phase>("starting");
+  const [help, setHelp] = useState(false);
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+
+  const start = useCallback(async () => {
+    setPhase("starting");
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      stream.current = s;
+      if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
+      setPhase("live");
+    } catch {
+      setPhase("denied");
+    }
+  }, []);
+
+  useEffect(() => {
+    start();
+    return () => stream.current?.getTracks().forEach((t) => t.stop());
+  }, [start]);
+
+  const analyse = (draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, w: number, h: number) => {
+    const scale = Math.min(1, 640 / w);
+    const cw = Math.round(w * scale), ch = Math.round(h * scale);
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+    const ctx = c.getContext("2d")!;
+    draw(ctx, cw, ch);
+    const score = sharpness(ctx.getImageData(0, 0, cw, ch).data, cw, ch);
+    if (score < BLUR_THRESHOLD) { setPhase("blurry"); return; }
+    const photo = c.toDataURL("image/jpeg", 0.7);
+    setPhase("reading");
+    stream.current?.getTracks().forEach((t) => t.stop());
+    setTimeout(() => {
+      if (mode === "meter") { set({ pendingPhoto: photo }); router.push("/reading"); }
+      else { set({ pendingPhoto: photo, scanned: { ...scannedBill(), checked: false } }); router.push("/bill/details"); }
+    }, 1500);
+  };
+
+  const shoot = () => {
+    const v = video.current;
+    if (!v || !v.videoWidth) return;
+    analyse((ctx, w, h) => ctx.drawImage(v, 0, 0, w, h), v.videoWidth, v.videoHeight);
+  };
+  const fromFile = (f: File | undefined) => {
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => analyse((ctx, w, h) => ctx.drawImage(img, 0, 0, w, h), img.naturalWidth, img.naturalHeight);
+    img.src = URL.createObjectURL(f);
+  };
+
+  const hint = mode === "meter" ? "Wait for the number marked kWh, then take the photo." : "Fit the whole bill inside the frame";
+
+  return (
+    <main className="screen" style={{ background: "#0b0f19", color: "white", position: "relative" }}>
+      <header className="row" style={{ padding: "8px 8px 0", gap: 8 }}>
+        <button className="iconbtn" style={{ color: "white" }} aria-label="Back" onClick={() => router.back()}><ArrowLeft size={24} /></button>
+        <div className="seg dark" style={{ flex: 1, marginRight: 56 }} role="group" aria-label="What are you photographing?">
+          <button aria-pressed={mode === "bill"} onClick={() => { setMode("bill"); if (phase === "blurry") setPhase("live"); }}>Bill</button>
+          <button aria-pressed={mode === "meter"} onClick={() => { setMode("meter"); if (phase === "blurry") setPhase("live"); }}>Meter</button>
+        </div>
+      </header>
+
+      <div style={{ flex: 1, position: "relative", margin: 16, borderRadius: 16, overflow: "hidden", background: "#111827", minHeight: 360 }}>
+        <video ref={video} playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover", position: "absolute", inset: 0, display: phase === "denied" ? "none" : "block" }} />
+        {phase !== "denied" && (
+          <div aria-hidden style={{ position: "absolute", left: "10%", right: "10%", top: mode === "meter" ? "36%" : "10%", bottom: mode === "meter" ? "36%" : "10%", border: "3px solid white", borderRadius: 12, boxShadow: "0 0 0 2000px rgba(0,0,0,.35)" }} />
+        )}
+        {phase === "denied" && (
+          <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
+            <Camera size={40} />
+            <h2 className="t-h2">Roshan needs your camera to read the meter</h2>
+            <p className="t-body" style={{ opacity: 0.85 }}>Allow camera access in Settings, or type the reading yourself.</p>
+            <div style={{ width: 280, display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+              <Button onClick={start}>Open Settings</Button>
+              <Button kind="link" style={{ color: "white" }} onClick={() => router.push(mode === "meter" ? "/reading?manual=1" : "/bill/details?manual=1")}>Type it myself</Button>
+            </div>
+            <p className="t-caption" style={{ opacity: 0.7, maxWidth: 280 }}>Tip: tap the lock icon in the address bar, set Camera to Allow, then tap Open Settings again.</p>
+          </div>
+        )}
+        {phase === "reading" && (
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }} role="status">
+            <span className="spin" style={{ width: 36, height: 36 }} />
+            <p className="t-body" style={{ fontWeight: 600 }}>{mode === "meter" ? "Reading your meter…" : "Reading your bill…"}</p>
+          </div>
+        )}
+      </div>
+
+      {phase === "blurry" && (
+        <div role="alert" className="row" style={{ margin: "0 16px", padding: 12, borderRadius: 12, background: "var(--danger)", gap: 10 }}>
+          <XCircle size={20} /> <span className="t-small" style={{ fontWeight: 600 }}>Photo too blurry. Hold steady and try again.</span>
+        </div>
+      )}
+
+      {phase !== "denied" && (
+        <div style={{ padding: "12px 16px 24px", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+          <p className="t-small" style={{ textAlign: "center", opacity: 0.9 }}>{hint}</p>
+          <div className="row" style={{ width: "100%", justifyContent: "space-between" }}>
+            <button className="iconbtn" style={{ color: "white" }} aria-label="Choose a photo from the gallery" onClick={() => file.current?.click()}><ImageUp size={24} /></button>
+            <button aria-label="Take photo" onClick={shoot} disabled={phase !== "live" && phase !== "blurry"}
+              style={{ width: 72, height: 72, borderRadius: 36, background: "white", border: "5px solid rgba(255,255,255,.35)", backgroundClip: "padding-box" }} />
+            <span style={{ width: 48 }} />
+          </div>
+          <button className="t-small" style={{ color: "#93c5fd", fontWeight: 600, minHeight: 40 }} onClick={() => setHelp(true)}>Which number should I photograph?</button>
+          <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => fromFile(e.target.files?.[0])} />
+        </div>
+      )}
+
+      {help && (
+        <div className="sheet-scrim" onClick={() => setHelp(false)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="help-t" onClick={(e) => e.stopPropagation()} style={{ color: "var(--n-900)" }}>
+            <span className="handle" />
+            <h2 id="help-t" className="t-h2">Which number should I photograph?</h2>
+            <div className="row" style={{ justifyContent: "center", gap: 6, padding: 16, background: "var(--n-900)", borderRadius: 12 }}>
+              {"04285".split("").map((d, i) => <span key={i} style={{ width: 34, height: 44, display: "grid", placeItems: "center", background: "#1f2937", color: "#a3e635", fontSize: 24, fontFamily: "monospace", borderRadius: 4 }}>{d}</span>)}
+              <span style={{ color: "#a3e635", fontWeight: 700, marginLeft: 6 }}>kWh</span>
+            </div>
+            <ul className="t-body" style={{ paddingLeft: 20, display: "flex", flexDirection: "column", gap: 6 }}>
+              <li>Photograph the number with kWh next to it.</li>
+              <li>Some meters show several numbers in turn. Wait until kWh appears.</li>
+              <li>Hold the phone steady and use the flash in dark places.</li>
+            </ul>
+            <Button onClick={() => setHelp(false)}>Got it</Button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+// S5 Camera Capture
+export default function Page() {
+  return <Suspense><CameraScreen /></Suspense>;
+}
