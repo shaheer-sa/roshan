@@ -141,7 +141,7 @@ export async function PATCH(req: Request) {
     .sort((a, b) => a.gap - b.gap)[0];
 
   const meterMismatch = Boolean(profile?.meter_number && bill.meter_number !== profile.meter_number);
-  const extra = near && bill.present_reading > near.value ? bill.present_reading - near.value : 0;
+  const extra = !meterMismatch && near && bill.present_reading > near.value ? bill.present_reading - near.value : 0;
   const periodFail = bill.period_days > 30;
   const checkStatus: "pass" | "fail" | "unknown" =
     meterMismatch || extra > 0 || periodFail

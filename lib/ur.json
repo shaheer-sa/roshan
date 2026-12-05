@@ -435,5 +435,11 @@
  "Changing your meter number will clear your saved readings and bills so readings from different meters are not mixed.": "میٹر نمبر تبدیل کرنے سے آپ کی محفوظ شدہ ریڈنگز اور بل صاف ہو جائیں گے تاکہ مختلف میٹرز کی ریڈنگز آپس میں نہ ملیں۔",
  "Clear and change meter": "صاف کریں اور میٹر بدلیں",
  "Changing your meter number will clear existing readings and bills. Confirm to continue.": "میٹر نمبر تبدیل کرنے سے موجودہ ریڈنگز اور بل صاف ہو جائیں گے۔ جاری رکھنے کے لیے تصدیق کریں۔",
- "Public registration is restricted for this demo. Use Guest mode or a verified evaluator account.": "اس ڈیمو کے لیے عوامی رجسٹریشن محدود ہے۔ مہمان موڈ یا تصدیق شدہ اکاؤنٹ استعمال کریں۔"
+ "Public registration is restricted for this demo. Use Guest mode or a verified evaluator account.": "اس ڈیمو کے لیے عوامی رجسٹریشن محدود ہے۔ مہمان موڈ یا تصدیق شدہ اکاؤنٹ استعمال کریں۔",
+ "Bill {a} vs your meter {b}": "بل {a} اور آپ کا میٹر {b}",
+ "This bill belongs to a different meter": "یہ بل کسی دوسرے میٹر کا ہے",
+ "We can't check for overcharging with your household meter readings.": "آپ کے گھر کی میٹر ریڈنگز سے زیادہ بلنگ چیک نہیں ہو سکتی۔",
+ "Reading not compared": "ریڈنگ کا موازنہ نہیں ہوا",
+ "Readings from different meters cannot be compared.": "مختلف میٹرز کی ریڈنگز کا موازنہ نہیں ہو سکتا۔",
+ "If the bill is for the wrong meter, contact your DISCO.": "اگر بل غلط میٹر کا ہے تو اپنی ڈسکو سے رابطہ کریں۔"
 }

@@ -55,6 +55,7 @@ export default function BillCheck() {
   }, [ready, s.signedIn, bill?.id, verifyBillCheck]);
 
   const expectedMeter = s.meterNumber || (s.guest ? METER_NUMBER : "");
+  const meterMismatch = Boolean(bill && expectedMeter && bill.meterNumber !== expectedMeter);
 
   const { checks, extra } = useMemo(() => {
     if (!bill) return { checks: [] as Check[], extra: 0 };
@@ -73,7 +74,7 @@ export default function BillCheck() {
       });
     } else {
       list.push(
-        bill.meterNumber === expectedMeter
+        !meterMismatch
           ? { title: "Meter number matches", detail: "{m} on both images", result: "pass", vars: { m: bill.meterNumber } }
           : {
               title: "Meter number does not match",
@@ -85,7 +86,13 @@ export default function BillCheck() {
     }
 
     let extraUnits = 0;
-    if (!near) {
+    if (meterMismatch) {
+      list.push({
+        title: "Reading not compared",
+        detail: "Readings from different meters cannot be compared.",
+        result: "unknown",
+      });
+    } else if (!near) {
       list.push({
         title: "No meter photo from the reading date",
         detail: "Take a meter photo on reading day so we can compare.",
@@ -123,7 +130,7 @@ export default function BillCheck() {
           }
     );
     return { checks: list, extra: extraUnits };
-  }, [bill, s.readings, expectedMeter]);
+  }, [bill, s.readings, expectedMeter, meterMismatch]);
 
   const failed = checks.filter((c) => c.result === "fail");
   const allPass = checks.length > 0 && checks.every((c) => c.result === "pass");
@@ -148,7 +155,14 @@ export default function BillCheck() {
       ) : (
         <>
           <div className="content">
-            {allPass ? (
+            {meterMismatch ? (
+              <section className="card" style={{ background: "var(--careful)", color: "white" }} role="alert">
+                <p className="t-h2">{t("This bill belongs to a different meter")}</p>
+                <p className="t-small" style={{ opacity: 0.95 }}>
+                  {t("We can't check for overcharging with your household meter readings.")}
+                </p>
+              </section>
+            ) : allPass ? (
               <section className="card" style={{ background: "var(--safe-bg)", boxShadow: "inset 0 0 0 1.5px var(--safe)" }} role="status">
                 <p className="t-h2" style={{ color: "var(--safe)", display: "flex", gap: 8, alignItems: "center" }}>
                   <CheckCircle2 />
@@ -217,7 +231,11 @@ export default function BillCheck() {
                 </div>
               ))}
             </section>
-            {failed.length > 0 && <p className="t-caption muted">{t("Your dated meter photo will be attached to the complaint as proof.")}</p>}
+            {meterMismatch ? (
+              <p className="t-caption muted">{t("If the bill is for the wrong meter, contact your DISCO.")}</p>
+            ) : failed.length > 0 ? (
+              <p className="t-caption muted">{t("Your dated meter photo will be attached to the complaint as proof.")}</p>
+            ) : null}
           </div>
           <div className="controls">
             {failed.length > 0 ? (
