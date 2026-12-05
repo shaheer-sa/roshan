@@ -1,0 +1,56 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { getSupabasePublicConfig } from "@/lib/supabase/env";
+
+const PUBLIC_PATHS = new Set(["/", "/onboarding", "/login", "/signed-out"]);
+
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
+  let supabaseResponse = NextResponse.next({ request });
+  const { url, key, configured } = getSupabasePublicConfig();
+  const isGuest = request.cookies.get("roshan-guest")?.value === "1";
+
+  let user = null;
+  if (configured) {
+    const supabase = createServerClient(url, key, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet, headers) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          supabaseResponse = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) => {
+            supabaseResponse.cookies.set(name, value, options);
+          });
+          Object.entries(headers).forEach(([k, v]) => {
+            supabaseResponse.headers.set(k, v);
+          });
+        },
+      },
+    });
+
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  }
+
+  if (!PUBLIC_PATHS.has(pathname) && !user && !isGuest) {
+    const hadSessionCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = hadSessionCookie ? "/signed-out" : "/login";
+    const redirectRes = NextResponse.redirect(redirectUrl);
+    redirectRes.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return redirectRes;
+  }
+
+  return supabaseResponse;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+};

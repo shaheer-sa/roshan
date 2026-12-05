@@ -11,9 +11,21 @@ import { BarChart } from "@/components/gauge";
 // S8 Usage History and Forecast
 export default function Usage() {
   const router = useRouter();
-  const { s } = useStore();
+  const { s, ready } = useStore();
   const { t, dir } = useT();
   const [view, setView] = useState<"month" | "year">("year");
+  if (!ready) {
+    return (
+      <main className="screen" dir={dir} aria-busy="true">
+        <TopBar title={t("Usage")} />
+        <div className="content">
+          <div className="skel" style={{ height: 200 }} />
+          <div className="skel" style={{ height: 120 }} />
+        </div>
+        <BottomNav />
+      </main>
+    );
+  }
   if (!s.history.length) {
     return (
       <main className="screen" dir={dir}>

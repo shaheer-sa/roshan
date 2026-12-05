@@ -149,7 +149,7 @@ export function OfflineBanner() {
   if (!offline) return null;
   return (
     <div className="offline" role="status">
-      <WifiOff size={16} /> {t("You’re offline")}. {t("Your readings are saved and will sync when you’re back online.")}
+      <WifiOff size={16} /> {t("You’re offline")}. {t("Check your connection before saving changes.")}
     </div>
   );
 }

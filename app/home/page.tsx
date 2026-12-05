@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Camera, FilePlus2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { expectedBill, usage } from "@/lib/calc";
-import { timeLabel } from "@/lib/data";
+import { METER_NUMBER, timeLabel } from "@/lib/data";
 import { Banner, BellButton, BottomNav, Button, EmptyState, StatusBadge } from "@/components/ui";
 import { SlabGauge } from "@/components/gauge";
 import { alertsFor } from "@/lib/alerts";
@@ -21,13 +21,19 @@ export default function Home() {
   const latest = s.readings[s.readings.length - 1];
   const daysOld = latest ? Math.floor((Date.now() - Date.parse(latest.date)) / 86400000) : 0;
   const unread = alertsFor(s).filter((a) => !s.dismissed.includes(a.id)).length;
+  const initials = (s.fullName || (s.guest ? "Ali Raza" : "User"))
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("") || "U";
 
   const header = (
     <header className="between" style={{ padding: "12px 16px", background: "white", borderBottom: "1px solid var(--n-300)" }}>
       <h1 className="t-h2">{t("Assalam o Alaikum")}</h1>
       <div className="row">
         <BellButton count={unread} />
-        <Link href="/profile" aria-label="Profile" style={{ width: 36, height: 36, borderRadius: 18, background: "var(--primary-50)", color: "var(--primary-700)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 13 }}>AR</Link>
+        <Link href="/profile" aria-label="Profile" style={{ width: 36, height: 36, borderRadius: 18, background: "var(--primary-50)", color: "var(--primary-700)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 13 }}>{initials}</Link>
       </div>
     </header>
   );
@@ -57,7 +63,8 @@ export default function Home() {
     );
   }
 
-  const bill = expectedBill(u.forecast, s.bill);
+  const householdMeter = s.meterNumber || (s.guest ? METER_NUMBER : undefined);
+  const bill = expectedBill(u.forecast, s.bill, householdMeter);
   return (
     <main className="screen" dir={dir}>
       {header}

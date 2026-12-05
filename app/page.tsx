@@ -8,7 +8,7 @@ import ur from "@/lib/ur.json";
 
 // S1 Splash and Language
 export default function Splash() {
-  const { s, set, ready } = useStore();
+  const { s, set, ready, updateProfile } = useStore();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [lang, setLang] = useState<Lang>("en");
@@ -22,8 +22,11 @@ export default function Splash() {
   // Show the screen in the language the user is choosing right now
   const t = (en: string) => (lang === "ur" ? (ur as Record<string, string>)[en] ?? en : en);
 
-  const go = () => {
+  const go = async () => {
     set({ lang });
+    if (s.signedIn) {
+      await updateProfile({ lang }).catch(() => {});
+    }
     if (!s.onboarded) router.push("/onboarding");
     else if (!s.signedIn && !s.guest) router.push("/login");
     else router.push("/home");

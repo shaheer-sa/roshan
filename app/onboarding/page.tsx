@@ -16,9 +16,15 @@ const slides = [
 export default function Onboarding() {
   const [i, setI] = useState(0);
   const router = useRouter();
-  const { set } = useStore();
+  const { s, set, updateProfile } = useStore();
   const { t, dir } = useT();
-  const finish = () => { set({ onboarded: true }); router.push("/login"); };
+  const finish = async () => {
+    set({ onboarded: true });
+    if (s.signedIn) {
+      await updateProfile({ onboarded: true }).catch(() => {});
+    }
+    router.push("/login");
+  };
   const S = slides[i];
   return (
     <main className="screen" dir={dir} style={{ background: "white" }}>

@@ -3,9 +3,9 @@
 <h1 align="center">Roshan (روشن)</h1>
 <p align="center"><b>Know your units before the bill comes.</b></p>
 <p align="center">
-  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white">
-  <img alt="React" src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black">
+  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-1e4fd8">
 </p>
 
@@ -46,7 +46,7 @@ Roshan lets the household photograph the meter, see units used and units left be
 - Home dashboard with slab gauge, units left, forecast with range, days to reading and expected bill
 - 12-month usage chart with the 200-unit line, and a plain-language explanation of every bill charge (also in Urdu)
 - Alerts built from the household’s own data, with on/off settings
-- Phone sign-in with a one-time code, guest mode, profile, household members, language switch, “Delete my data” with confirmation
+- Email and password sign-in, guest mode, profile, household preview, language switch, and confirmed meter-change / reset / account-deletion controls
 - Loading, empty, error, success, disabled and offline states on every screen
 
 ## Try it
@@ -55,14 +55,15 @@ Roshan lets the household photograph the meter, see units used and units left be
 git clone https://github.com/shaheer-sa/roshan.git
 cd roshan
 npm install
+cp .env.example .env.local   # fill in your Supabase URL, publishable/anon key & secret/service_role key
 npm run dev
 ```
 
-Open <http://localhost:3000>, or try the live app at **<https://roshan-peach.vercel.app/>**. The app is designed for a phone screen; on a laptop it is shown in a phone-sized frame.
+Apply `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_meter_consistency.sql` in order in your Supabase SQL Editor before signing up real accounts. For Vercel deployment, configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`), and optionally `ALLOW_PUBLIC_SIGNUP=false` for restricted evaluator accounts.
 
-**Test login:** any 11-digit number starting with `03` (for example `03001234567`), then the code **`123456`**. You can also tap **Continue as guest**.
+Open <http://localhost:3000>. The app is designed for a phone screen; on a laptop it is shown in a phone-sized frame.
 
-The app starts with a sample household (readings, a recent bill and five appliances) so every screen has realistic content. **Profile → Start fresh** shows the empty states, and **Profile → Delete my data** resets everything.
+**Accounts & Guest mode:** Use **Sign up / Log in** with email and password for persistent PostgreSQL storage (new accounts start empty), or tap **Continue as guest** to explore the sample household locally in browser `localStorage` (`roshan-guest-state-v1`). **Profile → Start fresh** clears household data, and **Profile → Delete my data** permanently deletes an authenticated account (after password confirmation) or resets guest data.
 
 | Script | What it does |
 | --- | --- |
@@ -80,7 +81,7 @@ The app starts with a sample household (readings, a recent bill and five applian
 | Expected bill | Forecast × average rupees per unit on the last bill |
 | Appliance units | kW × count × hours per day × 30 |
 
-All data is kept in the browser (`localStorage`); nothing is sent to a server.
+Authenticated user data is stored in **Supabase PostgreSQL** via validated Next.js API Route Handlers (`app/api/*`); **Guest mode** stays local in `localStorage` (`roshan-guest-state-v1`). See [docs/BACKEND.md](docs/BACKEND.md) for full database table and endpoint documentation.
 
 ## Project structure
 
@@ -103,9 +104,12 @@ app/                 one folder per screen (App Router)
   profile/           S15 Profile, household and settings
   signed-out/        App-wide: session expired
   error.tsx          App-wide: server error
+  api/               Route Handlers (auth, state, profile, readings, bills, appliances, account)
+proxy.ts             Session cookie refresh & route protection
 components/          Shared UI (buttons, top bar, bottom nav, dialog, toast, gauge, chart …)
-lib/                 Sample data, calculations, alerts and app state
-docs/                README images
+lib/                 Sample data, calculations, validation, Supabase clients & app state
+supabase/migrations/ SQL schema and Row Level Security policies
+docs/                README images & BACKEND.md API/DB docs
 ```
 
 ## Design system
@@ -125,7 +129,9 @@ Inter for English and Noto Nastaliq Urdu for Urdu. Every status uses a word and 
 
 ## Tech stack
 
-- [Next.js 14](https://nextjs.org/) (App Router), React 18, TypeScript
+- [Next.js 16](https://nextjs.org/) (App Router, Route Handlers & `proxy.ts`), React 19, TypeScript
+- [Supabase](https://supabase.com/) (PostgreSQL + Auth + Row Level Security via `@supabase/ssr`)
+- [Zod](https://zod.dev/) server-side request validation
 - Plain CSS with design tokens
 - Fonts self-hosted through [Fontsource](https://fontsource.org): Inter, Noto Nastaliq Urdu
 - Icons: [Lucide](https://lucide.dev)
@@ -143,9 +149,10 @@ FAST NUCES, Applied Human Computer Interaction (CS3014), Fall 2026
 
 ## Current limitations
 
-- Reading recognition is simulated: the value shown on the confirmation screen is worked out from the household’s recent readings, and the user confirms or corrects it.
-- Sign-in uses a fixed demo code; no SMS is sent.
-- Data lives on the device only, so it does not sync between phones yet.
+- Reading and bill OCR recognition are simulated (clearly labelled in the UI): suggested values are extrapolated or templated and confirmed/corrected by the user.
+- Household member sharing on the Profile screen is a labelled demo preview (no multi-user account linking yet).
+- Public Vercel deployment requires configuring `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`), enabling **Confirm email** in Supabase Auth (or setting `ALLOW_PUBLIC_SIGNUP=false` with dedicated verified evaluator accounts) so unrestricted unverified accounts are never exposed publicly.
+- Upgraded to `next@16.5.0` and `react@19.3.1` (`npm audit`: `0` vulnerabilities).
 
 ## License
 
