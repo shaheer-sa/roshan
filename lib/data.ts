@@ -1,16 +1,21 @@
 // Sample household data used until real readings are added.
 // Dates are relative to "today" so the numbers stay consistent whenever the app is opened.
 
-export type Reading = { value: number; date: string; source: "photo" | "typed" | "bill" };
+export type Reading = { id?: string; value: number; date: string; source: "photo" | "typed" | "bill" };
 export type Charge = { key: string; name: string; full: string; amount: number; meaning: string; change: string };
 export type Bill = {
+  id?: string;
   month: string;
   meterNumber: string;
-  previousReading: number;
+  previousReading: number | null;
   presentReading: number;
   readingDate: string;
   periodDays: number;
   charges: Charge[];
+  isComplete?: boolean;
+  checked?: boolean;
+  checkStatus?: "pass" | "fail" | "unknown" | null;
+  discrepancyUnits?: number | null;
 };
 export type Appliance = {
   id: string;
@@ -90,6 +95,15 @@ export function sampleAppliances(): Appliance[] {
     { id: "motor", type: "Motor", label: "Water motor", detail: "1 hp", count: 1, kw: 0.746, hours: 0.9 },
     { id: "lights", type: "Lights", label: "LED lights", detail: "8 units", count: 8, kw: 0.008, hours: 7.8 },
   ];
+}
+
+export function localDateInput(iso?: string) {
+  const d = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(d.getTime())) return localDateInput(undefined);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dayNum = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dayNum}`;
 }
 
 export function monthLabel(iso: string) {

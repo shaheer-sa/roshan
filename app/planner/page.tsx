@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -13,16 +13,22 @@ const HOURS = ["6 PM", "7 PM", "8 PM", "9 PM", "10 PM", "11 PM", "12 AM", "1 AM"
 // S10 Appliance Planner
 export default function Planner() {
   const router = useRouter();
-  const { s, set } = useStore();
+  const { s, ready, savePlannerHours } = useStore();
   const { t, dir } = useT();
   const toast = useToast();
   const [plan, setPlan] = useState<Appliance[]>(s.appliances);
+  const [busy, setBusy] = useState(false);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; startX: number; startH: number } | null>(null);
 
+  useEffect(() => {
+    if (ready) setPlan(s.appliances);
+  }, [ready, s.appliances]);
+
   const total = totalUnits(plan);
   const st = status(0, total);
-  const setHours = (id: string, h: number) => setPlan((p) => p.map((a) => (a.id === id ? { ...a, hours: Math.max(0, Math.min(24, Math.round(h * 2) / 2)) } : a)));
+  const setHours = (id: string, h: number) =>
+    setPlan((p) => p.map((a) => (a.id === id ? { ...a, hours: Math.max(0, Math.min(24, Math.round(h * 2) / 2)) } : a)));
 
   const onDown = (e: React.PointerEvent, a: Appliance) => {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -33,18 +39,44 @@ export default function Planner() {
     const perHour = track.current.clientWidth / 12;
     setHours(drag.current.id, drag.current.startH + (e.clientX - drag.current.startX) / perHour);
   };
-  const save = () => {
-    set({ appliances: plan });
-    toast.show(t("Plan saved"));
-    setTimeout(() => router.push("/home"), 1500);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await savePlannerHours(plan);
+      toast.show(t("Plan saved"));
+      setTimeout(() => router.push("/home"), 1200);
+    } catch (err) {
+      toast.show(t(err instanceof Error ? err.message : "Could not save plan."), "error");
+    } finally {
+      setBusy(false);
+    }
   };
+
+  if (!ready) {
+    return (
+      <main className="screen" dir={dir} aria-busy="true">
+        <TopBar title={t("Plan your day")} back="/appliances" />
+        <div className="content">
+          <div className="skel" style={{ height: 96 }} />
+          <div className="skel" style={{ height: 180 }} />
+        </div>
+        <BottomNav />
+      </main>
+    );
+  }
 
   if (!plan.length) {
     return (
-      <main className="screen" dir={dir}><TopBar title={t("Plan your day")} back="/appliances" />
-        <div className="empty"><p className="t-body sub">{t("Add appliances first to plan their hours.")}</p>
-          <div style={{ width: 280 }}><Button onClick={() => router.push("/appliances")}>{t("Add appliance")}</Button></div></div>
-        <BottomNav /></main>
+      <main className="screen" dir={dir}>
+        <TopBar title={t("Plan your day")} back="/appliances" />
+        <div className="empty">
+          <p className="t-body sub">{t("Add appliances first to plan their hours.")}</p>
+          <div style={{ width: 280 }}>
+            <Button onClick={() => router.push("/appliances")}>{t("Add appliance")}</Button>
+          </div>
+        </div>
+        <BottomNav />
+      </main>
     );
   }
 
@@ -53,12 +85,17 @@ export default function Planner() {
       <TopBar title={t("Plan your day")} back="/appliances" />
       <div className="content">
         <section className="card between" aria-live="polite">
-          <div><p className="t-caption muted">{t("Expected usage")}</p><p className="t-h1">{t("About {n} units", { n: total })}</p></div>
+          <div>
+            <p className="t-caption muted">{t("Expected usage")}</p>
+            <p className="t-h1">{t("About {n} units", { n: total })}</p>
+          </div>
           <StatusBadge status={st} />
         </section>
         <section className="card" style={{ padding: 12 }}>
           <div className="row" style={{ marginLeft: 92, justifyContent: "space-between" }} aria-hidden>
-            {HOURS.filter((_, i) => i % 2 === 0).map((h) => <span key={h} className="t-caption muted" style={{ fontSize: 10 }}>{t(h)}</span>)}
+            {HOURS.filter((_, i) => i % 2 === 0).map((h) => (
+              <span key={h} className="t-caption muted" style={{ fontSize: 10 }}>{t(h)}</span>
+            ))}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }} onPointerMove={onMove} onPointerUp={() => (drag.current = null)}>
             {plan.map((a) => {
@@ -69,9 +106,20 @@ export default function Planner() {
                   <div ref={a.id === plan[0].id ? track : undefined} style={{ flex: 1, height: 36, background: "var(--n-100)", borderRadius: 8, position: "relative" }}>
                     <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${(shown / 12) * 100}%`, minWidth: 40, background: a.type === "AC" ? "var(--primary-600)" : "var(--primary-50)", color: a.type === "AC" ? "white" : "var(--primary-700)", borderRadius: 8, display: "flex", alignItems: "center", paddingLeft: 8, fontSize: 12, fontWeight: 600 }}>
                       {a.hours} h
-                      <span role="slider" tabIndex={0} aria-label={`${a.label} hours`} aria-valuemin={0} aria-valuemax={24} aria-valuenow={a.hours}
-                        onPointerDown={(e) => onDown(e, a)} onKeyDown={(e) => { if (e.key === "ArrowRight") setHours(a.id, a.hours + 0.5); if (e.key === "ArrowLeft") setHours(a.id, a.hours - 0.5); }}
-                        style={{ position: "absolute", right: -6, top: 4, bottom: 4, width: 14, borderRadius: 6, background: "white", border: "2px solid var(--primary-600)", cursor: "ew-resize", touchAction: "none" }} />
+                      <span
+                        role="slider"
+                        tabIndex={0}
+                        aria-label={`${a.label} hours`}
+                        aria-valuemin={0}
+                        aria-valuemax={24}
+                        aria-valuenow={a.hours}
+                        onPointerDown={(e) => onDown(e, a)}
+                        onKeyDown={(e) => {
+                          if (e.key === "ArrowRight") setHours(a.id, a.hours + 0.5);
+                          if (e.key === "ArrowLeft") setHours(a.id, a.hours - 0.5);
+                        }}
+                        style={{ position: "absolute", right: -6, top: 4, bottom: 4, width: 14, borderRadius: 6, background: "white", border: "2px solid var(--primary-600)", cursor: "ew-resize", touchAction: "none" }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -83,17 +131,26 @@ export default function Planner() {
         <section className="list">
           {plan.map((a) => (
             <div key={a.id} className="lrow">
-              <div><p className="t-small" style={{ fontWeight: 600 }}>{t(a.label)}</p><p className="t-caption muted">{t("{n} units a month", { n: applianceUnits(a) })}</p></div>
+              <div>
+                <p className="t-small" style={{ fontWeight: 600 }}>{t(a.label)}</p>
+                <p className="t-caption muted">{t("{n} units a month", { n: applianceUnits(a) })}</p>
+              </div>
               <div className="row">
-                <button className="iconbtn" style={{ width: 40, height: 40, border: "1px solid var(--n-300)" }} aria-label={`Less time for ${a.label}`} onClick={() => setHours(a.id, a.hours - 0.5)}><Minus size={18} /></button>
+                <button className="iconbtn" style={{ width: 40, height: 40, border: "1px solid var(--n-300)" }} aria-label={`Less time for ${a.label}`} onClick={() => setHours(a.id, a.hours - 0.5)}>
+                  <Minus size={18} />
+                </button>
                 <span style={{ width: 48, textAlign: "center", fontWeight: 600 }}>{a.hours} h</span>
-                <button className="iconbtn" style={{ width: 40, height: 40, border: "1px solid var(--n-300)" }} aria-label={`More time for ${a.label}`} onClick={() => setHours(a.id, a.hours + 0.5)}><Plus size={18} /></button>
+                <button className="iconbtn" style={{ width: 40, height: 40, border: "1px solid var(--n-300)" }} aria-label={`More time for ${a.label}`} onClick={() => setHours(a.id, a.hours + 0.5)}>
+                  <Plus size={18} />
+                </button>
               </div>
             </div>
           ))}
         </section>
       </div>
-      <div className="controls"><Button onClick={save}>{t("Save plan")}</Button></div>
+      <div className="controls">
+        <Button onClick={save} loading={busy} disabled={busy}>{t("Save plan")}</Button>
+      </div>
       <BottomNav />
       {toast.node}
     </main>

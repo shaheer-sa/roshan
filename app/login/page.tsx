@@ -1,125 +1,233 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { Button, TopBar } from "@/components/ui";
+import { Banner, Button, TopBar } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
-const DEMO_CODE = "123456";
-const MAX_TRIES = 3;
-
-// S3 Sign-up / Login
+// S3 Sign-up / Login (Real Supabase Email & Password Auth + Guest Mode)
 export default function Login() {
   const router = useRouter();
-  const { set } = useStore();
+  const { s, refreshAuth, enterGuest } = useStore();
   const { t, dir } = useT();
-  const [step, setStep] = useState<"phone" | "code">("phone");
+
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [phoneErr, setPhoneErr] = useState("");
-  const [sending, setSending] = useState(false);
-  const [code, setCode] = useState<string[]>(Array(6).fill(""));
-  const [codeErr, setCodeErr] = useState("");
-  const [tries, setTries] = useState(MAX_TRIES);
-  const [verifying, setVerifying] = useState(false);
-  const [wait, setWait] = useState(45);
-  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (step !== "code" || wait <= 0) return;
-    const t = setTimeout(() => setWait(wait - 1), 1000);
-    return () => clearTimeout(t);
-  }, [step, wait]);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setInfo("");
 
-  const sendCode = () => {
-    const digits = phone.replace(/\D/g, "");
-    if (!/^03\d{9}$/.test(digits)) { setPhoneErr(t("Enter an 11-digit mobile number, e.g. 03001234567.")); return; }
-    setPhoneErr(""); setSending(true);
-    setTimeout(() => { setSending(false); setStep("code"); setWait(45); setTries(MAX_TRIES); setCode(Array(6).fill("")); setTimeout(() => boxes.current[0]?.focus(), 50); }, 900);
-  };
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError(t("Enter a valid email address."));
+      return;
+    }
+    if (mode === "signup" && password.length < 8) {
+      setError(t("Password must be at least 8 characters."));
+      return;
+    }
+    if (mode === "login" && !password) {
+      setError(t("Enter your password."));
+      return;
+    }
 
-  const typeDigit = (i: number, v: string) => {
-    const d = v.replace(/\D/g, "").slice(-1);
-    const next = [...code]; next[i] = d; setCode(next); setCodeErr("");
-    if (d && i < 5) boxes.current[i + 1]?.focus();
-  };
-  const paste = (e: React.ClipboardEvent) => {
-    const d = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    if (d.length) { e.preventDefault(); setCode(d.padEnd(6, " ").split("").map((c) => c.trim())); boxes.current[Math.min(d.length, 5)]?.focus(); }
-  };
-  const full = code.every((c) => c !== "");
-  const verify = () => {
-    setVerifying(true);
-    setTimeout(() => {
-      setVerifying(false);
-      if (code.join("") === DEMO_CODE) {
-        set({ signedIn: true, guest: false, phone: phone.replace(/\D/g, "") });
-        router.push("/home");
-      } else {
-        const left = tries - 1; setTries(left);
-        setCodeErr(left > 0 ? t("That code is wrong. {n} tries left.", { n: left }) : t("Too many wrong codes. Send a new code to try again."));
-        setCode(Array(6).fill("")); boxes.current[0]?.focus();
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (mode === "signup" && cleanPhone && !/^03\d{9}$/.test(cleanPhone)) {
+      setError(t("Enter an 11-digit mobile number, e.g. 03001234567."));
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const endpoint = mode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+      const payload =
+        mode === "signup"
+          ? {
+              email: trimmedEmail,
+              password,
+              ...(fullName.trim() ? { fullName: fullName.trim() } : {}),
+              ...(cleanPhone ? { phone: cleanPhone } : {}),
+              lang: s.lang,
+            }
+          : { email: trimmedEmail, password };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(t(typeof body?.error === "string" ? body.error : "Authentication failed."));
+        return;
       }
-    }, 1000);
+
+      if (mode === "signup" && body?.needsEmailConfirmation) {
+        setInfo(t("Account created. Check your email to confirm, then log in."));
+        setMode("login");
+        setPassword("");
+        return;
+      }
+
+      const authed = await refreshAuth();
+      if (!authed) {
+        setError(t("Could not restore your session. Please try logging in again."));
+        return;
+      }
+      router.push("/home");
+    } catch {
+      setError(t("Network error. Check your connection and try again."));
+    } finally {
+      setBusy(false);
+    }
   };
-  const guest = () => { set({ guest: true, signedIn: false }); router.push("/home"); };
-  const masked = phone.replace(/\D/g, "").replace(/^0(\d{3})(\d{7})$/, "+92 $1 $2");
+
+  const guest = () => {
+    enterGuest();
+    router.push("/home");
+  };
 
   return (
     <main className="screen" dir={dir} style={{ background: "white" }}>
-      <TopBar title="" back={step === "code" ? () => { setStep("phone"); setCodeErr(""); } : "/onboarding"} />
-      <div className="content" style={{ gap: 20, padding: "8px 16px" }}>
-        {step === "phone" ? (
-          <>
-            <div>
-              <h1 className="t-h1">{t("Enter your mobile number")}</h1>
-              <p className="t-body sub">{t("We will send you a 6-digit code")}</p>
-            </div>
-            <div className="field">
-              <label htmlFor="phone">{t("Mobile number")}</label>
-              <div className={`input ${phoneErr ? "error" : ""}`}>
-                <input id="phone" inputMode="numeric" autoComplete="tel" placeholder="03001234567" value={phone}
-                  onChange={(e) => { setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 13)); setPhoneErr(""); }}
-                  aria-invalid={!!phoneErr} aria-describedby="phone-help" />
+      <TopBar title="" back="/onboarding" />
+      <form onSubmit={submit} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+        <div className="content" style={{ gap: 16, padding: "8px 16px" }}>
+          <div>
+            <h1 className="t-h1">{mode === "login" ? t("Log in to Roshan") : t("Create your account")}</h1>
+            <p className="t-body sub">
+              {mode === "login"
+                ? t("Sign in to sync your meter readings and bills.")
+                : t("Start fresh with your own saved readings.")}
+            </p>
+          </div>
+
+          <div className="seg" role="tablist" aria-label={t("Authentication mode")}>
+            <button
+              type="button"
+              role="tab"
+              aria-pressed={mode === "login"}
+              aria-selected={mode === "login"}
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setInfo("");
+              }}
+            >
+              {t("Log in")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-pressed={mode === "signup"}
+              aria-selected={mode === "signup"}
+              onClick={() => {
+                setMode("signup");
+                setError("");
+                setInfo("");
+              }}
+            >
+              {t("Sign up")}
+            </button>
+          </div>
+
+          {info && <Banner type="info" title={info} />}
+
+          {mode === "signup" && (
+            <>
+              <div className="field">
+                <label htmlFor="fullName">{t("Name (optional)")}</label>
+                <div className="input">
+                  <input
+                    id="fullName"
+                    autoComplete="name"
+                    placeholder={t("e.g. Ali Raza")}
+                    value={fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value.slice(0, 80));
+                      setError("");
+                    }}
+                  />
+                </div>
               </div>
-              {phoneErr ? <p id="phone-help" className="help error" role="alert"><AlertCircle size={14} />{phoneErr}</p>
-                : <p id="phone-help" className="help">{t("No password needed.")}</p>}
+              <div className="field">
+                <label htmlFor="phone">{t("Mobile number (optional)")}</label>
+                <div className="input">
+                  <input
+                    id="phone"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    placeholder="03001234567"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value.replace(/[^\d]/g, "").slice(0, 11));
+                      setError("");
+                    }}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="field">
+            <label htmlFor="email">{t("Email address")}</label>
+            <div className={`input ${error ? "error" : ""}`}>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="name@example.com"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError("");
+                }}
+              />
             </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <h1 className="t-h1">{t("Enter the 6-digit code")}</h1>
-              <p className="t-body sub">{t("Sent to {phone}", { phone: masked })}</p>
+          </div>
+
+          <div className="field">
+            <label htmlFor="password">{t("Password")}</label>
+            <div className={`input ${error ? "error" : ""}`}>
+              <input
+                id="password"
+                type="password"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                placeholder={mode === "signup" ? t("At least 8 characters") : t("Enter your password")}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError("");
+                }}
+              />
             </div>
-            <div className="row" style={{ justifyContent: "space-between" }} onPaste={paste}>
-              {code.map((c, i) => (
-                <input key={i} ref={(el) => { boxes.current[i] = el; }} value={c} inputMode="numeric" maxLength={1} aria-label={`Digit ${i + 1}`}
-                  onChange={(e) => typeDigit(i, e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Backspace" && !code[i] && i > 0) boxes.current[i - 1]?.focus(); }}
-                  disabled={tries <= 0}
-                  style={{ width: 48, height: 56, textAlign: "center", fontSize: 22, fontWeight: 600, borderRadius: 8, outline: "none",
-                    border: `1.5px solid ${codeErr ? "var(--danger)" : c ? "var(--n-700)" : "var(--n-300)"}`, background: codeErr ? "var(--danger-bg)" : "white" }} />
-              ))}
-            </div>
-            {codeErr ? <p className="help error" role="alert"><AlertCircle size={14} />{codeErr}</p>
-              : <p className="help">{t("For this demo the code is {code}.", { code: DEMO_CODE })}</p>}
-            {tries <= 0 || wait <= 0 ? (
-              <Button kind="link" onClick={sendCode}>{t("Send a new code")}</Button>
-            ) : (
-              <p className="t-small muted" style={{ textAlign: "center" }}>{t("Resend code in {time}", { time: "0:" + String(wait).padStart(2, "0") })}</p>
+            {error && (
+              <p className="help error" role="alert">
+                <AlertCircle size={14} style={{ flex: "none" }} />
+                {error}
+              </p>
             )}
-          </>
-        )}
-      </div>
-      <div className="controls" style={{ background: "white" }}>
-        {step === "phone" ? (
-          <Button onClick={sendCode} loading={sending} disabled={!phone}>{t("Send code")}</Button>
-        ) : (
-          <Button onClick={verify} loading={verifying} disabled={!full || tries <= 0}>{verifying ? t("Verifying…") : t("Verify")}</Button>
-        )}
-        <Button kind="link" onClick={guest}>{t("Continue as guest")}</Button>
-      </div>
+          </div>
+        </div>
+
+        <div className="controls" style={{ background: "white" }}>
+          <Button type="submit" loading={busy} disabled={!email.trim() || !password}>
+            {mode === "login" ? t("Log in") : t("Create account")}
+          </Button>
+          <Button type="button" kind="link" onClick={guest} disabled={busy}>
+            {t("Continue as guest")}
+          </Button>
+        </div>
+      </form>
     </main>
   );
 }

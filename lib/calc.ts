@@ -7,19 +7,21 @@ export const pad5 = (n: number) => String(Math.max(0, Math.round(n))).padStart(5
 
 /** Units used since the last bill, units left before 200 and the forecast for the full cycle. */
 export function usage(readings: Reading[]) {
-  const bill = readings.find((r) => r.source === "bill") ?? readings[0];
-  const latest = readings[readings.length - 1];
+  if (readings.length < 2) return null;
+  const sorted = [...readings].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const bill = [...sorted].reverse().find((r) => r.source === "bill") ?? sorted[0];
+  const latest = sorted[sorted.length - 1];
   if (!bill || !latest || latest === bill) return null;
-  const used = latest.value - bill.value;
+  const used = Math.max(0, latest.value - bill.value);
   const daysSinceBill = Math.max(1, Math.round((Date.parse(latest.date) - Date.parse(bill.date)) / day));
   const daysLeft = Math.max(0, CYCLE_DAYS - daysSinceBill);
 
   // Average daily use over the last 7 days of readings (falls back to the whole cycle).
   const cutoff = Date.parse(latest.date) - 7 * day - 1000;
-  const recent = readings.filter((r) => Date.parse(r.date) >= cutoff);
+  const recent = sorted.filter((r) => Date.parse(r.date) >= cutoff && Date.parse(r.date) >= Date.parse(bill.date));
   const first = recent.length >= 2 ? recent[0] : bill;
   const span = Math.max(1, (Date.parse(latest.date) - Date.parse(first.date)) / day);
-  const perDay = (latest.value - first.value) / span;
+  const perDay = Math.max(0, (latest.value - first.value) / span);
 
   const forecast = Math.round(used + perDay * daysLeft);
   const spread = Math.max(3, Math.round(forecast * 0.03));
@@ -41,12 +43,16 @@ export function status(used: number, forecast: number): Status {
   return "Safe";
 }
 
-/** Expected bill = forecast units × the average rupees per unit on the last bill. */
-export function expectedBill(forecast: number, bill: Bill | null) {
-  if (!bill) return null;
+/** Expected bill = forecast units × the average rupees per unit on the last matching household bill. */
+export function expectedBill(forecast: number, bill: Bill | null, householdMeterNumber?: string) {
+  if (!bill || bill.previousReading == null || !bill.charges.length) return null;
+  if (householdMeterNumber && bill.meterNumber && bill.meterNumber !== householdMeterNumber) return null;
+  if (!Number.isFinite(forecast) || forecast < 0) return null;
   const total = bill.charges.reduce((s, c) => s + c.amount, 0);
   const units = bill.presentReading - bill.previousReading;
-  return Math.round((forecast * (total / units)) / 10) * 10;
+  if (units <= 0 || total <= 0) return null;
+  const est = Math.round((forecast * (total / units)) / 10) * 10;
+  return Number.isFinite(est) ? est : null;
 }
 
 export function applianceUnits(a: Appliance) {

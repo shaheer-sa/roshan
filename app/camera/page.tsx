@@ -98,9 +98,10 @@ function CameraScreen() {
           </div>
         )}
         {phase === "reading" && (
-          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12 }} role="status">
+          <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 16, textAlign: "center" }} role="status">
             <span className="spin" style={{ width: 36, height: 36 }} />
             <p className="t-body" style={{ fontWeight: 600 }}>{mode === "meter" ? t("Reading your meter…") : t("Reading your bill…")}</p>
+            <p className="t-caption" style={{ opacity: 0.8 }}>{t("Simulated scan — check the numbers on the next step.")}</p>
           </div>
         )}
       </div>
