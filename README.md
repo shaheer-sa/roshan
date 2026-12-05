@@ -13,6 +13,10 @@ Roshan is a mobile-first web app that helps Pakistani households keep their elec
 
 Roshan lets the household photograph the meter, see units used and units left before 200, get a forecast for the month, plan appliance hours, understand every charge on the bill, and check the bill against their own dated meter photos before paying.
 
+- **Live app:** <https://roshan-peach.vercel.app/>
+- **Figma design:** <https://www.figma.com/design/q4CBUi4u56yJGDUNNutFsu/Roshan>
+- **Figma prototype:** <https://www.figma.com/proto/q4CBUi4u56yJGDUNNutFsu/Roshan?node-id=225-251&starting-point-node-id=225%3A251>
+
 ---
 
 ## Screens
@@ -29,7 +33,7 @@ Roshan lets the household photograph the meter, see units used and units left be
 - Live camera with a guide frame and a “Which number should I photograph?” help sheet
 - Blurry photos are rejected on the device (variance of the Laplacian), with a clear message
 - The reading is shown digit by digit, the uncertain digit is highlighted, and a reading lower than the last one is blocked
-- Camera permission denied → “Open Settings” or “Type it myself”
+- Camera permission denied -> "Open Settings" or "Type it myself"
 
 **Core task 2 - Check a bill**
 - Photograph the bill, confirm the details (the uncertain field must be checked first)
@@ -39,7 +43,7 @@ Roshan lets the household photograph the meter, see units used and units left be
 
 **Core task 3 - Plan appliance use**
 - Add appliances with type, size, inverter and hours per day (0-24, validated)
-- A day planner where each block can be dragged, or changed with − / + buttons
+- A day planner where each block can be dragged, or changed with `-` / `+` buttons
 - Expected units and the Safe / Careful / Danger status update instantly
 
 **Also included**
@@ -49,33 +53,47 @@ Roshan lets the household photograph the meter, see units used and units left be
 - Email and password sign-in, guest mode, profile, household preview, language switch, and confirmed meter-change / reset / account-deletion controls
 - Loading, empty, error, success, disabled and offline states on every screen
 
-## Try it
+## Install and run locally
 
 ```bash
 git clone https://github.com/shaheer-sa/roshan.git
 cd roshan
 npm install
-cp .env.example .env.local   # fill in your Supabase URL, publishable/anon key & secret/service_role key
+cp .env.example .env.local   # on Windows: copy .env.example .env.local, then fill in the values
 npm run dev
 ```
 
-Apply `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_meter_consistency.sql` in order in your Supabase SQL Editor before signing up real accounts. For Vercel deployment, configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`), and optionally `ALLOW_PUBLIC_SIGNUP=false` for restricted evaluator accounts.
+Open <http://localhost:3000>. Apply `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_meter_consistency.sql` in order in your Supabase SQL Editor for database persistence.
 
-Open <http://localhost:3000>. The app is designed for a phone screen; on a laptop it is shown in a phone-sized frame.
+### Environment variables
 
-**Accounts & Guest mode:** Use **Sign up / Log in** with email and password for persistent PostgreSQL storage (new accounts start empty), or tap **Continue as guest** to explore the sample household locally in browser `localStorage` (`roshan-guest-state-v1`). **Profile → Start fresh** clears household data, and **Profile → Delete my data** permanently deletes an authenticated account (after password confirmation) or resets guest data.
+Set these variable names in `.env.local` (and in Vercel for deployment; see `.env.example`, with no real values committed):
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_SECRET_KEY`
+- `ALLOW_PUBLIC_SIGNUP`
+
+### Commands
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | Start the development server |
+| `npm run dev` | Start the development server (`http://localhost:3000`) |
 | `npm run build` | Create a production build |
 | `npm start` | Serve the production build |
+| `npm run lint` | Run Next.js lint (`next lint`) |
+
+## Test login
+
+Use **Continue as guest** to try the app with demo data (`localStorage` key `roshan-guest-state-v1`). Public sign-up is turned off on the live demo. The evaluator login is shared privately with the instructor on Google Classroom.
+
+On **Profile -> Start fresh**, you can clear household data; **Profile -> Delete my data** permanently deletes an authenticated account after password confirmation or resets guest data.
 
 ## How the numbers are worked out
 
 | Value | Method |
 | --- | --- |
-| Units used | Latest reading − reading on the last bill |
+| Units used | Latest reading - reading on the last bill |
 | Forecast | Units used + (average daily use over the last 7 days × days left in the 30-day cycle), shown with a range |
 | Status | **Safe** below 200, **Careful** from 200 to 210, **Danger** above 210 or once 200 is passed |
 | Expected bill | Forecast × average rupees per unit on the last bill |
@@ -135,24 +153,25 @@ Inter for English and Noto Nastaliq Urdu for Urdu. Every status uses a word and 
 - Plain CSS with design tokens
 - Fonts self-hosted through [Fontsource](https://fontsource.org): Inter, Noto Nastaliq Urdu
 - Icons: [Lucide](https://lucide.dev)
+- Languages: English and Urdu (right-to-left)
 - Hosting: Vercel
 
-## Team
+## Who built what
 
-| Member | Roll number | Screens |
+| Member | Roll number | Role and work |
 | --- | --- | --- |
-| **Shaheer Ahmad** (group leader) | 24F-0538 | S5 Camera Capture, S6 Bill Details, S7 Reading Confirmation, S11 Bill Explorer, S12 Bill Check |
-| **Hassan Amir** | 24F-0661 | S1 Splash and Language, S2 Onboarding, S3 Sign-up / Login, S14 Alerts, S15 Profile |
-| **Moeen Arshad** | 24F-0511 | S4 Home, S8 Usage History, S9 My Appliances, S10 Appliance Planner, S13 Complaint Guide |
+| **Shaheer Ahmad** (group leader) | 24F-0538 | Design system, S5 camera, S6 bill details, S7 reading confirmation, S11 bill explorer, S12 bill check, Urdu version, report |
+| **Hassan Amir** | 24F-0661 | S1 splash, S2 onboarding, S3 login, S14 alerts, S15 profile, app setup, GitHub and Vercel |
+| **Moeen Arshad** | 24F-0511 | S4 home, S8 usage, S9 appliances, S10 planner, S13 complaint guide, charts and gauge |
+
+Backend database schema, Row Level Security, RPCs, and API Route Handlers (`app/api/*`) are documented in [docs/BACKEND.md](docs/BACKEND.md).
 
 FAST NUCES, Applied Human Computer Interaction (CS3014), Fall 2026
 
-## Current limitations
+## Known limits
 
-- Reading and bill OCR recognition are simulated (clearly labelled in the UI): suggested values are extrapolated or templated and confirmed/corrected by the user.
-- Household member sharing on the Profile screen is a labelled demo preview (no multi-user account linking yet).
-- Public Vercel deployment requires configuring `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`), enabling **Confirm email** in Supabase Auth (or setting `ALLOW_PUBLIC_SIGNUP=false` with dedicated verified evaluator accounts) so unrestricted unverified accounts are never exposed publicly.
-- Upgraded to `next@16.5.0` and `react@19.3.1` (`npm audit`: `0` vulnerabilities).
+- Meter and bill photo reading is simulated (values are suggested and confirmed or edited by the user).
+- Family sharing on the Profile screen is a demo preview.
 
 ## License
 
