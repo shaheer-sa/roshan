@@ -110,7 +110,8 @@ export default function Login() {
 
   return (
     <main className="screen" dir={dir} style={{ background: "white" }}>
-      <TopBar title="" back="/onboarding" />
+      {/* Back goes to the language screen once onboarding is done (never back into the intro slides). */}
+      <TopBar title="" back={s.onboarded ? "/" : "/onboarding"} />
       <form onSubmit={submit} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <div className="content" style={{ gap: 16, padding: "8px 16px" }}>
           <div>

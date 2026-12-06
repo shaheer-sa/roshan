@@ -63,7 +63,7 @@ cp .env.example .env.local   # on Windows: copy .env.example .env.local, then fi
 npm run dev
 ```
 
-Open <http://localhost:3000>. Apply `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_meter_consistency.sql` in order in your Supabase SQL Editor for database persistence.
+Open <http://localhost:3000>. Apply `supabase/migrations/001_initial_schema.sql`, `supabase/migrations/002_meter_consistency.sql` and `supabase/migrations/003_bill_history_and_speed.sql` in order in your Supabase SQL Editor for database persistence.
 
 ### Environment variables
 

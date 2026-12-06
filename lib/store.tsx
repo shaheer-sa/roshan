@@ -6,11 +6,14 @@ import {
   sampleBill,
   sampleHistory,
   sampleReadings,
+  roundHours,
   type Appliance,
   type Bill,
+  type DraftBill,
   type HistoryMonth,
   type Reading,
 } from "./data";
+import { billDisagreesWithPhoto, estimateCharges, historyEntry, upsertHistory } from "./calc";
 import { preferencePatch, visiblePreferences, removePreferenceWrite, type PreferenceQueue } from "./profile-preferences";
 
 export type Lang = "en" | "ur";
@@ -41,6 +44,8 @@ export type State = {
   dismissed: string[];
   settings: { photoReminder: boolean; warning200: boolean };
   pendingPhoto: string | null;
+  /** Simulated bill scan waiting for the user to check it. Never shown as a saved bill. */
+  draftBill: DraftBill | null;
 };
 
 const GUEST_KEY = "roshan-guest-state-v1";
@@ -76,6 +81,7 @@ export const emptyBootState = (overrides?: Partial<State>): State => ({
   dismissed: [],
   settings: { photoReminder: true, warning200: true },
   pendingPhoto: null,
+  draftBill: null,
   ...overrides,
 });
 
@@ -96,6 +102,7 @@ export const guestSampleState = (overrides?: Partial<State>): State => ({
   dismissed: [],
   settings: { photoReminder: true, warning200: true },
   pendingPhoto: null,
+  draftBill: null,
   ...overrides,
 });
 
@@ -235,6 +242,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             warning200: d.settings?.warning200 ?? true,
           },
           pendingPhoto: null,
+          draftBill: null,
         })
       );
       return true;
@@ -246,7 +254,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const epoch = ++sessionEpochRef.current;
     (async () => {
-      const authed = await loadAuthenticatedState(epoch);
+      // Guest mode never needs the server: skip the /api/state round trip so screens load instantly.
+      let guestSaved = false;
+      try {
+        guestSaved = hasGuestCookie() && Boolean(localStorage.getItem(GUEST_KEY));
+      } catch {
+        guestSaved = false;
+      }
+      const authed = guestSaved ? false : await loadAuthenticatedState(epoch);
       if (epoch !== sessionEpochRef.current) return;
       if (!authed) {
         const prefs = readPrefs();
@@ -261,6 +276,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 signedIn: false,
                 guest: true,
                 pendingPhoto: null,
+                draftBill: null,
               });
             }
           }
@@ -296,8 +312,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify({ lang: s.lang, onboarded: s.onboarded }));
       if (s.guest && !s.signedIn) {
-        const { pendingPhoto, ...rest } = s;
+        const { pendingPhoto, draftBill, ...rest } = s;
         void pendingPhoto;
+        void draftBill;
         localStorage.setItem(GUEST_KEY, JSON.stringify(rest));
       }
     } catch {
@@ -340,6 +357,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             signedIn: false,
             guest: true,
             pendingPhoto: null,
+            draftBill: null,
           });
         }
       }
@@ -376,7 +394,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...(patch.phone !== undefined ? { phone: patch.phone ?? "" } : {}),
           ...(patch.meterNumber !== undefined ? { meterNumber: patch.meterNumber ?? "" } : {}),
           ...(patch.resetHouseholdOnMeterChange
-            ? { readings: [], bill: null, scanned: null, history: [] }
+            ? { readings: [], bill: null, scanned: null, history: [], draftBill: null }
             : {}),
           ...(patch.lang !== undefined ? { lang: patch.lang } : {}),
           ...(patch.onboarded !== undefined ? { onboarded: patch.onboarded } : {}),
@@ -464,6 +482,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const epoch = sessionEpochRef.current;
       const date = input.readingDate ?? new Date().toISOString();
       if (!s.signedIn) {
+        // Same rule as the database trigger: readings never go down over time.
+        const ts = Date.parse(date);
+        const before = s.readings.filter((r) => Date.parse(r.date) <= ts).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
+        const after = s.readings.filter((r) => Date.parse(r.date) > ts).sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0];
+        if (before && input.value < before.value) {
+          throw new Error(`This is lower than your previous reading (${String(before.value).padStart(5, "0")}).`);
+        }
+        if (after && input.value > after.value) {
+          throw new Error(`This is higher than a later reading (${String(after.value).padStart(5, "0")}).`);
+        }
         setS((prev) => ({
           ...prev,
           readings: [...prev.readings, { value: input.value, date, source: input.source }].sort(
@@ -491,6 +519,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (input) => {
       const epoch = sessionEpochRef.current;
       const householdMeter = s.meterNumber || (!s.signedIn && s.guest ? METER_NUMBER : "");
+      const meterMatches = !householdMeter || input.meterNumber === householdMeter;
+      const previousReading = input.previousReading ?? null;
+      const units = previousReading != null ? input.presentReading - previousReading : null;
+      const priorCharges = s.bill && s.bill.meterNumber === input.meterNumber ? s.bill.charges : null;
+      // Simulated OCR also "reads" the charge lines; they follow the same rules as Home's expected bill.
+      const charges = input.charges ?? (units != null ? estimateCharges(units, priorCharges) : []);
+
       if (!s.signedIn) {
         const scanned: ScannedBill = {
           meterNumber: input.meterNumber,
@@ -500,57 +535,72 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           periodDays: input.periodDays,
           checked: true,
         };
+        const bill: Bill = {
+          month: input.billingMonth,
+          meterNumber: input.meterNumber,
+          previousReading,
+          presentReading: input.presentReading,
+          readingDate: input.readingDate,
+          periodDays: input.periodDays,
+          charges,
+          isComplete: previousReading != null && charges.length > 0,
+          checked: true,
+        };
         setS((prev) => {
-          const meterMatches = !householdMeter || input.meterNumber === householdMeter;
           if (!meterMatches) {
-            return { ...prev, scanned, pendingPhoto: null };
+            // A bill for another meter is kept only for Bill Check; it never changes this household's numbers.
+            return { ...prev, scanned, pendingPhoto: null, draftBill: null };
           }
+          const ts = Date.parse(input.readingDate);
           const exists = prev.readings.some(
-            (r) => r.source === "bill" && r.value === input.presentReading && r.date === input.readingDate
+            (r) => r.source === "bill" && r.value === input.presentReading && Date.parse(r.date) === ts
           );
-          const nextReadings = exists
-            ? prev.readings
-            : [...prev.readings, { value: input.presentReading, date: input.readingDate, source: "bill" as const }].sort(
-                (a, b) => Date.parse(a.date) - Date.parse(b.date)
-              );
-          return { ...prev, scanned, readings: nextReadings, pendingPhoto: null };
+          const before = prev.readings.filter((r) => Date.parse(r.date) <= ts).sort((x, y) => Date.parse(y.date) - Date.parse(x.date))[0];
+          const after = prev.readings.filter((r) => Date.parse(r.date) > ts).sort((x, y) => Date.parse(x.date) - Date.parse(y.date))[0];
+          const inOrder = (!before || input.presentReading >= before.value) && (!after || input.presentReading <= after.value);
+          const addBaseline = !exists && inOrder && !billDisagreesWithPhoto(prev.readings, input.presentReading, input.readingDate);
+          const nextReadings = addBaseline
+            ? [...prev.readings, { value: input.presentReading, date: input.readingDate, source: "bill" as const }].sort(
+                (x, y) => Date.parse(x.date) - Date.parse(y.date)
+              )
+            : prev.readings;
+          const nextHistory =
+            units != null ? upsertHistory(prev.history, historyEntry(input.billingMonth, input.readingDate, units)) : prev.history;
+          return { ...prev, bill, scanned, readings: nextReadings, history: nextHistory, pendingPhoto: null, draftBill: null };
         });
         return scanned;
       }
       const d = await apiJson<{
         bill: Bill;
         scanned: ScannedBill;
-        reading?: Reading;
+        reading?: Reading | null;
         readingInserted?: boolean;
         meterMatches?: boolean;
+        history?: HistoryMonth[];
       }>("/api/bills", {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify({ ...input, previousReading, charges }),
       });
       if (epoch !== sessionEpochRef.current) return d.scanned;
       setS((prev) => {
-        const activeMeter = prev.meterNumber || householdMeter;
-        const meterOk = d.meterMatches !== false && (!activeMeter || d.bill.meterNumber === activeMeter);
+        const meterOk = d.meterMatches !== false;
         const nextReadings =
-          meterOk && d.reading && (d.readingInserted || !prev.readings.some((r) => r.id === d.reading!.id))
+          meterOk && d.reading && !prev.readings.some((r) => r.id === d.reading!.id)
             ? [...prev.readings, d.reading].sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
             : prev.readings;
-        const nextBill = !meterOk
-          ? prev.bill
-          : prev.bill?.isComplete && !d.bill.isComplete
-          ? prev.bill
-          : d.bill;
         return {
           ...prev,
-          bill: nextBill,
+          bill: meterOk ? d.bill : prev.bill,
           scanned: d.scanned,
           readings: nextReadings,
+          history: meterOk && Array.isArray(d.history) ? d.history : prev.history,
           pendingPhoto: null,
+          draftBill: null,
         };
       });
       return d.scanned;
     },
-    [s.signedIn, s.meterNumber, s.guest]
+    [s.signedIn, s.meterNumber, s.guest, s.bill]
   );
 
   const verifyBillCheck = useCallback<Ctx["verifyBillCheck"]>(
@@ -592,14 +642,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           detail,
           count: input.count ?? 1,
           kw,
-          hours: input.hours,
+          hours: roundHours(input.hours),
         };
         setS((prev) => ({ ...prev, appliances: [...prev.appliances, a] }));
         return a;
       }
       const d = await apiJson<{ appliance: Appliance }>("/api/appliances", {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify({ ...input, hours: roundHours(input.hours) }),
       });
       if (epoch !== sessionEpochRef.current) return d.appliance;
       setS((prev) => ({ ...prev, appliances: [...prev.appliances, d.appliance] }));
@@ -623,8 +673,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const savePlannerHours = useCallback<Ctx["savePlannerHours"]>(
-    async (plan) => {
+    async (rawPlan) => {
       const epoch = sessionEpochRef.current;
+      const plan = rawPlan.map((a) => ({ ...a, hours: roundHours(a.hours) }));
       if (!s.signedIn) {
         setS((prev) => ({ ...prev, appliances: plan }));
         return;
@@ -732,6 +783,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       appliances: [],
       dismissed: [],
       pendingPhoto: null,
+      draftBill: null,
     }));
   }, [s.signedIn]);
 

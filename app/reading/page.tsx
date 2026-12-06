@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, XCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { pad5, usage } from "@/lib/calc";
-import { dateLabel, SAMPLE_UNSURE_DIGIT, timeLabel } from "@/lib/data";
+import { dateLabel, FIRST_SCAN_READING, SAMPLE_UNSURE_DIGIT, timeLabel } from "@/lib/data";
 import { Button, TopBar, useToast } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
@@ -26,12 +26,13 @@ function ReadingScreen() {
   const last = sortedReadings[sortedReadings.length - 1];
   const now = useMemo(() => new Date().toISOString(), []);
 
-  // Simulated OCR: extrapolates from the household's recent readings when available.
+  // Simulated OCR: after a photo the digits are ALWAYS filled in (never an empty "type it" form).
+  // It extrapolates from the household's recent readings, or shows a sample reading on the very first photo.
   const suggested = useMemo(() => {
-    if (!last) return "";
+    if (!last) return pad5(FIRST_SCAN_READING);
     const u = usage(sortedReadings);
     const days = Math.max(1, (Date.now() - Date.parse(last.date)) / 86400000);
-    return pad5(last.value + Math.max(1, Math.round((u?.perDay ?? 4) * days)));
+    return pad5(last.value + Math.max(1, Math.round((u?.perDay || 4) * days)));
   }, [last, sortedReadings]);
 
   const [digits, setDigits] = useState<string[]>(() =>
@@ -141,21 +142,22 @@ function ReadingScreen() {
         {!manual && (
           <div className="row">
             {s.pendingPhoto
-              ? <img src={s.pendingPhoto} alt="Your meter photo" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8 }} />
+              ? <img src={s.pendingPhoto} alt={t("Your meter photo")} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 8 }} />
               : <div style={{ width: 56, height: 56, borderRadius: 8, background: "var(--n-300)" }} />}
             <p className="t-small sub">{t("Photo taken {time}", { time: timeLabel(now) })}</p>
           </div>
         )}
         <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
-            <h2 className="t-h2">{manual || !last ? t("Type your reading") : t("Is this your reading?")}</h2>
+            <h2 className="t-h2">{manual ? t("Type your reading") : t("Is this your reading?")}</h2>
             <p className="t-small sub">
-              {manual || !last
+              {manual
                 ? t("Type the 5 numbers next to kWh on your meter.")
                 : t("Simulated OCR estimate from your last reading. Check each digit.")}
             </p>
           </div>
-          <div className="row" style={{ justifyContent: "center", gap: 8 }}>
+          {/* Meter digits always read left to right, also in Urdu */}
+          <div className="row" dir="ltr" style={{ justifyContent: "center", gap: 8 }}>
             {digits.map((d, i) => (
               <input
                 key={i}
@@ -165,7 +167,7 @@ function ReadingScreen() {
                 value={d}
                 inputMode="numeric"
                 maxLength={1}
-                aria-label={`Digit ${i + 1}${i === unsure ? ", not sure" : ""}`}
+                aria-label={i === unsure ? t("Digit {n}, not sure", { n: i + 1 }) : t("Digit {n}", { n: i + 1 })}
                 onChange={(e) => edit(i, e.target.value)}
                 onFocus={(e) => e.target.select()}
                 onKeyDown={(e) => {

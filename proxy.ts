@@ -15,7 +15,7 @@ export async function proxy(request: NextRequest) {
   const { url, key, configured } = getSupabasePublicConfig();
   const isGuest = request.cookies.get("roshan-guest")?.value === "1";
 
-  let user = null;
+  let user: { id: string } | null = null;
   if (configured) {
     const supabase = createServerClient(url, key, {
       cookies: {
@@ -35,8 +35,10 @@ export async function proxy(request: NextRequest) {
       },
     });
 
-    const { data } = await supabase.auth.getUser();
-    user = data.user;
+    // getClaims() verifies the session locally (and refreshes it when needed), which keeps page
+    // navigation fast instead of calling Supabase Auth on every screen change.
+    const { data } = await supabase.auth.getClaims();
+    user = data?.claims?.sub ? { id: data.claims.sub } : null;
   }
 
   if (!PUBLIC_PATHS.has(pathname) && !user && !isGuest) {

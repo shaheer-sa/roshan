@@ -217,13 +217,13 @@ export default function Profile() {
               <div className="field">
                 <label htmlFor="p-phone">{t("Mobile number (optional)")}</label>
                 <div className="input" style={{ height: 44 }}>
-                  <input id="p-phone" inputMode="numeric" placeholder="03001234567" value={phoneInput} onChange={(e) => { setPhoneInput(e.target.value.replace(/[^\d]/g, "").slice(0, 11)); setProfileErr(""); }} />
+                  <input id="p-phone" dir="ltr" inputMode="numeric" placeholder="03001234567" value={phoneInput} onChange={(e) => { setPhoneInput(e.target.value.replace(/[^\d]/g, "").slice(0, 11)); setProfileErr(""); }} />
                 </div>
               </div>
               <div className="field">
                 <label htmlFor="p-meter">{t("Meter number")}</label>
                 <div className="input" style={{ height: 44 }}>
-                  <input id="p-meter" inputMode="numeric" placeholder="12345678" value={meterInput} onChange={(e) => { setMeterInput(e.target.value.replace(/[^\d]/g, "").slice(0, 8)); setProfileErr(""); }} />
+                  <input id="p-meter" dir="ltr" inputMode="numeric" placeholder="12345678" value={meterInput} onChange={(e) => { setMeterInput(e.target.value.replace(/[^\d]/g, "").slice(0, 8)); setProfileErr(""); }} />
                 </div>
               </div>
               {profileErr && (
@@ -284,11 +284,11 @@ export default function Profile() {
             onClick={() => toast.show(t("Help is on the way: open Bill and tap Check this bill if your bill looks wrong."), "info")}
           >
             <span>{t("Help and support")}</span>
-            <ChevronRight size={18} color="var(--n-500)" />
+            <ChevronRight className="flip-rtl" size={18} color="var(--n-500)" />
           </button>
           <button className="lrow" onClick={() => setConfirmReset(true)} disabled={busy}>
             <span>{t("Start fresh (empty account)")}</span>
-            <ChevronRight size={18} color="var(--n-500)" />
+            <ChevronRight className="flip-rtl" size={18} color="var(--n-500)" />
           </button>
         </section>
 

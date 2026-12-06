@@ -3,23 +3,43 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, Bell, CheckCircle2, ChartColumn, FileText, Home, Info, Plug, WifiOff, XCircle,
+  AlertTriangle, ArrowLeft, ArrowRight, Bell, CheckCircle2, ChartColumn, FileText, Home, Info, Plug, WifiOff, XCircle,
 } from "lucide-react";
 import type { Status } from "@/lib/calc";
 import { useT } from "@/lib/i18n";
 
+/** Back arrow that always points "backwards" for the reading direction (left in English, right in Urdu). */
+export function BackIcon({ size = 24 }: { size?: number }) {
+  const { urdu } = useT();
+  return urdu ? <ArrowRight size={size} aria-hidden /> : <ArrowLeft size={size} aria-hidden />;
+}
+
+/** Logical parent of each sub-screen: the top-bar back arrow always goes "up" one level. */
+export function parentOf(path: string) {
+  if (path.startsWith("/complaint")) return "/bill/check";
+  if (path.startsWith("/bill/check") || path.startsWith("/bill/details")) return "/bill";
+  if (path.startsWith("/planner")) return "/appliances";
+  return "/home";
+}
+
+export function BackButton({ onClick, color }: { onClick: () => void; color?: string }) {
+  const { t } = useT();
+  return (
+    <button className="iconbtn" aria-label={t("Back")} onClick={onClick} style={color ? { color } : undefined}>
+      <BackIcon />
+    </button>
+  );
+}
+
 export function TopBar({ title, back, action }: { title: string; back?: string | true | (() => void); action?: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const parent = path === "/complaint" ? "/bill/check" : path === "/bill/check" ? "/bill" : path === "/planner" ? "/appliances" : "/home";
   return (
     <header className="topbar">
       {back && (
-        <button className="iconbtn" aria-label="Back" onClick={() => (typeof back === "function" ? back() : router.replace(back === true ? parent : back))}>
-          <ArrowLeft size={24} />
-        </button>
+        <BackButton onClick={() => (typeof back === "function" ? back() : router.replace(back === true ? parentOf(path) : back))} />
       )}
-      <h1 style={{ paddingLeft: back ? 0 : 8 }}>{title}</h1>
+      <h1 style={{ paddingInlineStart: back ? 0 : 8 }}>{title}</h1>
       {action}
     </header>
   );
@@ -51,9 +71,10 @@ export function BottomNav() {
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "secondary" | "link" | "danger"; loading?: boolean };
 export function Button({ kind = "primary", loading, children, disabled, ...rest }: BtnProps) {
+  const { t } = useT();
   return (
     <button className={`btn btn-${kind}`} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
-      {loading ? <span className="spin" aria-label="Loading" /> : children}
+      {loading ? <span className="spin" role="status" aria-label={t("Loading")} /> : children}
     </button>
   );
 }
@@ -69,16 +90,24 @@ export function StatusBadge({ status }: { status: Status }) {
 }
 
 export function Banner({ type = "info", title, children, onClose, onClick }: { type?: "info" | "warning" | "error"; title: string; children?: React.ReactNode; onClose?: () => void; onClick?: () => void }) {
+  const { t } = useT();
   const Icon = type === "error" ? XCircle : type === "warning" ? AlertTriangle : Info;
   return (
-    <div className={`banner ${type}`} role={type === "error" ? "alert" : "status"} onClick={onClick} style={{ cursor: onClick ? "pointer" : undefined }}>
+    <div
+      className={`banner ${type}`}
+      role={type === "error" ? "alert" : "status"}
+      onClick={onClick}
+      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      style={{ cursor: onClick ? "pointer" : undefined }}
+    >
       <Icon className="ico" size={20} />
       <div style={{ flex: 1 }}>
         <p className="t-small" style={{ fontWeight: 600 }}>{title}</p>
         {children && <div className="t-small sub">{children}</div>}
       </div>
       {onClose && (
-        <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}>
+        <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={t("Close")} onClick={(e) => { e.stopPropagation(); onClose(); }}>
           <XCircle size={18} />
         </button>
       )}
@@ -157,10 +186,11 @@ export function OfflineBanner() {
 }
 
 export function BellButton({ count }: { count: number }) {
+  const { t } = useT();
   return (
-    <Link href="/alerts" className="iconbtn" aria-label={`Alerts${count ? `, ${count} new` : ""}`} style={{ position: "relative" }}>
+    <Link href="/alerts" className="iconbtn" aria-label={count ? t("Alerts, {n} new", { n: count }) : t("Alerts")} style={{ position: "relative" }}>
       <Bell size={22} />
-      {count > 0 && <span style={{ position: "absolute", top: 10, right: 12, width: 8, height: 8, borderRadius: 4, background: "var(--danger)" }} />}
+      {count > 0 && <span style={{ position: "absolute", top: 10, insetInlineEnd: 12, width: 8, height: 8, borderRadius: 4, background: "var(--danger)" }} />}
     </Link>
   );
 }

@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FileText, Gauge } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { pad5 } from "@/lib/calc";
-import { latestPhoto } from "@/lib/alerts";
+import { checkBill, pad5 } from "@/lib/calc";
+import { METER_NUMBER, dateLabel } from "@/lib/data";
 import { Button, TopBar, useToast } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
@@ -14,14 +14,19 @@ export default function Complaint() {
   const { s } = useStore();
   const { t, dir } = useT();
   const toast = useToast();
-  const [problem, setProblem] = useState<string | null>(null);
   const bill = s.scanned;
-  const photo = latestPhoto(s);
-  const extra = bill && photo !== null ? bill.presentReading - photo : 0;
+  const expectedMeter = s.meterNumber || (s.guest ? METER_NUMBER : "");
+  // Same result as the Bill Check screen: the photo nearest the bill's reading date, not just the latest one.
+  const result = useMemo(() => checkBill(bill, s.readings, expectedMeter), [bill, s.readings, expectedMeter]);
+  const photoReading = result.near;
+  const photo = photoReading ? photoReading.value : null;
+  const extra = result.extra;
+  // The problem the check found is chosen for the user; they can still change it.
+  const [problem, setProblem] = useState<string | null>(result.problems[0] ?? null);
 
   const text = () =>
     `Complaint: ${problem}. Meter number ${bill?.meterNumber ?? ""}. The ${bill?.billingMonth ?? ""} bill shows a present reading of ${bill ? pad5(bill.presentReading) : ""}, ` +
-    `but my dated meter photo shows ${photo !== null ? pad5(photo) : ""}${extra > 0 ? ` (${extra} units more on the bill)` : ""}. Please correct the bill.`;
+    `but my dated meter photo${photoReading ? ` from ${dateLabel(photoReading.date)}` : ""} shows ${photo !== null ? pad5(photo) : ""}${extra > 0 ? ` (${extra} units more on the bill)` : ""}. Please correct the bill.`;
 
   const share = async () => {
     try {

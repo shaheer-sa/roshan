@@ -1,4 +1,6 @@
 // Sample household data used until real readings are added.
+import { estimateCharges } from "./calc";
+
 // Dates are relative to "today" so the numbers stay consistent whenever the app is opened.
 
 export type Reading = { id?: string; value: number; date: string; source: "photo" | "typed" | "bill" };
@@ -46,6 +48,8 @@ export function sampleReadings(): Reading[] {
 
 export const SAMPLE_PHOTO_READING = 4285;
 export const SAMPLE_UNSURE_DIGIT = 3; // 0-based: the 4th digit
+/** Shown by the simulated meter scan when the household has no readings yet. */
+export const FIRST_SCAN_READING = 4285;
 
 export function sampleBill(): Bill {
   return {
@@ -55,25 +59,44 @@ export function sampleBill(): Bill {
     presentReading: 4123,
     readingDate: daysAgo(18),
     periodDays: 30,
-    charges: [
-      { key: "cost", name: "Cost of electricity", full: "Cost of electricity", amount: 2140, meaning: "The price of the units you used this month, worked out with your slab rate.", change: "same as last month" },
-      { key: "fpa", name: "FPA", full: "FPA - Fuel Price Adjustment", amount: 312, meaning: "An extra charge added when the cost of fuel used to make electricity changes. It can go up or down each month.", change: "up Rs 40 from last month" },
-      { key: "gst", name: "GST", full: "GST - General Sales Tax", amount: 410, meaning: "A government sales tax added on top of your electricity cost.", change: "same as last month" },
-      { key: "ed", name: "Electricity Duty", full: "Electricity Duty", amount: 35, meaning: "A small provincial duty charged on every electricity bill.", change: "same as last month" },
-      { key: "tv", name: "TV fee", full: "TV fee", amount: 35, meaning: "A fixed fee for PTV that is collected through the electricity bill.", change: "same as last month" },
-    ],
+    // Same charge rules as every scanned bill, so Home and Bill always agree.
+    charges: estimateCharges(4123 - 3904, estimateCharges(196)),
+    isComplete: true,
   };
 }
 
-// The bill the user photographs in the "check a bill" task (S5 → S6 → S12).
-export function scannedBill() {
+// Simulated bill scan (no real OCR). It "reads" the household's own meter number and readings so
+// the result is believable for every account. The present reading is read 57 units above the latest
+// meter photo on purpose: it is the flagged "please check" value and drives the overbilling demo
+// (S12 -> S13). The user confirms or corrects it before anything is saved.
+export const SIMULATED_OVERBILL = 57;
+export type DraftBill = {
+  meterNumber: string;
+  previousReading: number | null;
+  presentReading: number;
+  readingDate: string;
+  billingMonth: string;
+  periodDays: number;
+};
+export function scannedBill(input?: { readings?: Reading[]; meterNumber?: string; lastBill?: Bill | null }): DraftBill {
+  const readings = [...(input?.readings ?? [])].sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const latest = readings[readings.length - 1];
+  const lastBillReading = [...readings].reverse().find((r) => r.source === "bill");
+  const presentReading = latest ? Math.min(99999, latest.value + SIMULATED_OVERBILL) : 4335;
+  const previousReading =
+    input?.lastBill && input.lastBill.presentReading <= presentReading
+      ? input.lastBill.presentReading
+      : lastBillReading && lastBillReading.value <= presentReading
+      ? lastBillReading.value
+      : Math.max(0, presentReading - 185);
+  const now = new Date().toISOString();
   return {
-    meterNumber: METER_NUMBER,
-    presentReading: 4335,
-    readingDate: new Date().toISOString(),
-    billingMonth: monthLabel(new Date().toISOString()),
+    meterNumber: input?.meterNumber || METER_NUMBER,
+    previousReading,
+    presentReading,
+    readingDate: now,
+    billingMonth: monthLabel(now),
     periodDays: 30,
-    unsureField: "presentReading" as const,
   };
 }
 
@@ -91,9 +114,9 @@ export function sampleAppliances(): Appliance[] {
   return [
     { id: "ac", type: "AC", label: "AC 1.5 ton", detail: "Non-inverter", count: 1, kw: 0.4, hours: 8 },
     { id: "fridge", type: "Fridge", label: "Fridge", detail: "1 unit", count: 1, kw: 0.055, hours: 24 },
-    { id: "fans", type: "Fan", label: "Fans", detail: "4 units", count: 4, kw: 0.04, hours: 7.3 },
-    { id: "motor", type: "Motor", label: "Water motor", detail: "1 hp", count: 1, kw: 0.746, hours: 0.9 },
-    { id: "lights", type: "Lights", label: "LED lights", detail: "8 units", count: 8, kw: 0.008, hours: 7.8 },
+    { id: "fans", type: "Fan", label: "Fans", detail: "4 units", count: 4, kw: 0.04, hours: 7.5 },
+    { id: "motor", type: "Motor", label: "Water motor", detail: "1 hp", count: 1, kw: 0.746, hours: 1 },
+    { id: "lights", type: "Lights", label: "LED lights", detail: "8 units", count: 8, kw: 0.008, hours: 8 },
   ];
 }
 
@@ -121,3 +144,6 @@ export function timeLabel(iso: string) {
   const t = d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
   return d.toDateString() === today.toDateString() ? `today, ${t}` : `${shortDate(iso)}, ${t}`;
 }
+
+/** Appliance hours are kept in half-hour steps everywhere (form, planner, database). */
+export const roundHours = (h: number) => Math.max(0, Math.min(24, Math.round(h * 2) / 2));

@@ -34,19 +34,21 @@ export default function Onboarding() {
       await updateProfile({ onboarded: true }).catch(() => {});
     }
     if (!active.current) return;
-    router.push("/login");
+    // Already signed in or in guest mode: go straight to Home instead of the login form.
+    router.replace(s.signedIn || s.guest ? "/home" : "/login");
   };
   const S = slides[i];
   return (
     <main className="screen" dir={dir} style={{ background: "white" }}>
-      {i > 0 ? <TopBar title="" back={() => setI((previous) => Math.max(0, previous - 1))} /> : <div style={{ height: 56 }} />}
+      {/* Back is always in the same place: previous slide, or the language screen from the first slide. */}
+      <TopBar title="" back={i > 0 ? () => setI((previous) => Math.max(0, previous - 1)) : () => router.replace("/")} />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center" }}>
         <div style={{ width: 160, height: 160, borderRadius: 32, background: "var(--primary-50)", display: "grid", placeItems: "center", color: "var(--primary-600)" }}>
           <S.icon size={72} />
         </div>
         <h1 className="t-h1" style={{ marginTop: 16 }}>{t(S.title)}</h1>
         <p className="t-body sub" style={{ maxWidth: 280 }}>{t(S.text)}</p>
-        <div className="row" aria-label={`Slide ${i + 1} of 3`} style={{ marginTop: 8 }}>
+        <div className="row" aria-label={t("Slide {n} of {m}", { n: i + 1, m: slides.length })} style={{ marginTop: 8 }}>
           {slides.map((_, k) => (
             <span key={k} style={{ width: k === i ? 24 : 8, height: 8, borderRadius: 4, background: k === i ? "var(--primary-600)" : "var(--n-300)", transition: "width .2s" }} />
           ))}

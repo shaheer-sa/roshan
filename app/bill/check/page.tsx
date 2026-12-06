@@ -1,23 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Gauge, HelpCircle, XCircle } from "lucide-react";
+import { CheckCircle2, FileText, Gauge, HelpCircle, XCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { pad5 } from "@/lib/calc";
+import { checkBill, pad5 } from "@/lib/calc";
 import { METER_NUMBER, shortDate } from "@/lib/data";
-import { Button, TopBar } from "@/components/ui";
+import { Button, EmptyState, TopBar } from "@/components/ui";
 import { useT } from "@/lib/i18n";
-
-type Check = {
-  title: string;
-  detail: string;
-  result: "pass" | "fail" | "unknown";
-  bill?: string;
-  photo?: string;
-  photoDate?: string;
-  note?: string;
-  vars?: Record<string, string | number>;
-};
 
 // S12 Bill Check
 export default function BillCheck() {
@@ -55,85 +44,11 @@ export default function BillCheck() {
   }, [ready, s.signedIn, bill?.id, verifyBillCheck]);
 
   const expectedMeter = s.meterNumber || (s.guest ? METER_NUMBER : "");
-  const meterMismatch = Boolean(bill && expectedMeter && bill.meterNumber !== expectedMeter);
-
-  const { checks, extra } = useMemo(() => {
-    if (!bill) return { checks: [] as Check[], extra: 0 };
-    const photos = s.readings.filter((r) => r.source !== "bill");
-    const near = photos
-      .map((p) => ({ p, gap: Math.abs(Date.parse(p.date) - Date.parse(bill.readingDate)) }))
-      .filter((x) => x.gap <= 3 * 86400000)
-      .sort((a, b) => a.gap - b.gap)[0]?.p;
-    const list: Check[] = [];
-
-    if (!expectedMeter) {
-      list.push({
-        title: "No meter number saved yet",
-        detail: "Add your 8-digit meter number in Profile to check it.",
-        result: "unknown",
-      });
-    } else {
-      list.push(
-        !meterMismatch
-          ? { title: "Meter number matches", detail: "{m} on both images", result: "pass", vars: { m: bill.meterNumber } }
-          : {
-              title: "Meter number does not match",
-              detail: "Bill {a} vs your meter {b}",
-              result: "fail",
-              vars: { a: bill.meterNumber, b: expectedMeter },
-            }
-      );
-    }
-
-    let extraUnits = 0;
-    if (meterMismatch) {
-      list.push({
-        title: "Reading not compared",
-        detail: "Readings from different meters cannot be compared.",
-        result: "unknown",
-      });
-    } else if (!near) {
-      list.push({
-        title: "No meter photo from the reading date",
-        detail: "Take a meter photo on reading day so we can compare.",
-        result: "unknown",
-      });
-    } else if (bill.presentReading > near.value) {
-      extraUnits = bill.presentReading - near.value;
-      list.push({
-        title: "Present reading does not match",
-        detail: "",
-        result: "fail",
-        bill: pad5(bill.presentReading),
-        photo: pad5(near.value),
-        photoDate: shortDate(near.date),
-        note: "The bill is {n} units higher than your meter photo.",
-        vars: { n: extraUnits },
-      });
-    } else {
-      list.push({
-        title: "Reading matches your photo",
-        detail: "{a} on the bill and {b} in your photo",
-        result: "pass",
-        vars: { a: pad5(bill.presentReading), b: pad5(near.value) },
-      });
-    }
-
-    list.push(
-      bill.periodDays <= 30
-        ? { title: "Billing period is {n} days", detail: "Within the usual billing period", result: "pass", vars: { n: bill.periodDays } }
-        : {
-            title: "Billing period is {n} days",
-            detail: "Longer than 30 days can push you over 200 units",
-            result: "fail",
-            vars: { n: bill.periodDays },
-          }
-    );
-    return { checks: list, extra: extraUnits };
-  }, [bill, s.readings, expectedMeter, meterMismatch]);
-
-  const failed = checks.filter((c) => c.result === "fail");
-  const allPass = checks.length > 0 && checks.every((c) => c.result === "pass");
+  // Same check as Complaint, Alerts and the server, so the numbers always agree.
+  const { checks, extra, failed, allPass, meterMismatch } = useMemo(
+    () => checkBill(bill, s.readings, expectedMeter),
+    [bill, s.readings, expectedMeter]
+  );
 
   return (
     <main className="screen" dir={dir}>
@@ -145,13 +60,12 @@ export default function BillCheck() {
           <p className="t-body sub">{t("Comparing the bill with your meter photo.")}</p>
         </div>
       ) : !bill ? (
-        <div className="empty">
-          <h2 className="t-h2">{t("No bill to check")}</h2>
-          <p className="t-body sub">{t("Add your bill first.")}</p>
-          <div style={{ width: 280 }}>
-            <Button onClick={() => router.push("/camera?mode=bill")}>{t("Add bill")}</Button>
-          </div>
-        </div>
+        <EmptyState
+          icon={<FileText size={32} />}
+          title={t("No bill to check")}
+          text={t("Add your bill first.")}
+          action={<Button onClick={() => router.push("/camera?mode=bill&from=bill")}>{t("Add bill")}</Button>}
+        />
       ) : (
         <>
           <div className="content">
@@ -223,7 +137,7 @@ export default function BillCheck() {
                       </div>
                       <div style={{ textAlign: "center" }}>
                         <Gauge size={28} color="var(--n-700)" />
-                        <p className="t-caption muted">{t("Photo, {d}", { d: c.photoDate ?? "" })}</p>
+                        <p className="t-caption muted">{t("Photo, {d}", { d: c.photoDate ? shortDate(c.photoDate) : "" })}</p>
                       </div>
                     </div>
                   )}
