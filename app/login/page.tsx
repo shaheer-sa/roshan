@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -20,6 +20,13 @@ export default function Login() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +74,7 @@ export default function Login() {
         body: JSON.stringify(payload),
       });
       const body = await res.json().catch(() => ({}));
+      if (!active.current) return;
       if (!res.ok) {
         setError(t(typeof body?.error === "string" ? body.error : "Authentication failed."));
         return;
@@ -80,21 +88,24 @@ export default function Login() {
       }
 
       const authed = await refreshAuth();
+      if (!active.current) return;
       if (!authed) {
         setError(t("Could not restore your session. Please try logging in again."));
         return;
       }
-      router.push("/home");
+      router.replace("/home");
     } catch {
+      if (!active.current) return;
       setError(t("Network error. Check your connection and try again."));
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
   };
 
   const guest = () => {
+    active.current = false;
     enterGuest();
-    router.push("/home");
+    router.replace("/home");
   };
 
   return (

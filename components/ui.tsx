@@ -10,10 +10,12 @@ import { useT } from "@/lib/i18n";
 
 export function TopBar({ title, back, action }: { title: string; back?: string | true | (() => void); action?: React.ReactNode }) {
   const router = useRouter();
+  const path = usePathname();
+  const parent = path === "/complaint" ? "/bill/check" : path === "/bill/check" ? "/bill" : path === "/planner" ? "/appliances" : "/home";
   return (
     <header className="topbar">
       {back && (
-        <button className="iconbtn" aria-label="Back" onClick={() => (typeof back === "function" ? back() : back === true ? router.back() : router.push(back))}>
+        <button className="iconbtn" aria-label="Back" onClick={() => (typeof back === "function" ? back() : router.replace(back === true ? parent : back))}>
           <ArrowLeft size={24} />
         </button>
       )}

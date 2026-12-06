@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Sun } from "lucide-react";
 import { useStore, type Lang } from "@/lib/store";
@@ -12,6 +12,14 @@ export default function Splash() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [lang, setLang] = useState<Lang>("en");
+  const [busy, setBusy] = useState(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 1500);
@@ -23,10 +31,13 @@ export default function Splash() {
   const t = (en: string) => (lang === "ur" ? (ur as Record<string, string>)[en] ?? en : en);
 
   const go = async () => {
+    if (busy) return;
+    setBusy(true);
     set({ lang });
     if (s.signedIn) {
       await updateProfile({ lang }).catch(() => {});
     }
+    if (!active.current) return;
     if (!s.onboarded) router.push("/onboarding");
     else if (!s.signedIn && !s.guest) router.push("/login");
     else router.push("/home");
@@ -55,7 +66,7 @@ export default function Splash() {
               </button>
             ))}
           </div>
-          <Button onClick={go}><span className={lang === "ur" ? "urdu" : undefined}>{t("Continue")}</span></Button>
+          <Button onClick={go} loading={busy} disabled={busy}><span className={lang === "ur" ? "urdu" : undefined}>{t("Continue")}</span></Button>
         </section>
       )}
     </main>

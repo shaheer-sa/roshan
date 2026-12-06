@@ -103,7 +103,7 @@ export default function Home() {
         </div>
 
         <Button onClick={() => router.push("/camera?mode=meter")}><Camera size={20} />{t("Take meter photo")}</Button>
-        <Button kind="secondary" onClick={() => router.push("/camera?mode=bill")}><FilePlus2 size={20} />{t("Add new bill")}</Button>
+        <Button kind="secondary" onClick={() => router.push("/camera?mode=bill&from=home")}><FilePlus2 size={20} />{t("Add new bill")}</Button>
         {latest && <p className="t-caption muted" style={{ textAlign: "center" }}>{t("last photo: {time}", { time: timeLabel(latest.date) })}</p>}
       </div>
       <BottomNav />

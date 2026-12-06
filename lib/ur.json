@@ -441,5 +441,8 @@
  "We can't check for overcharging with your household meter readings.": "آپ کے گھر کی میٹر ریڈنگز سے زیادہ بلنگ چیک نہیں ہو سکتی۔",
  "Reading not compared": "ریڈنگ کا موازنہ نہیں ہوا",
  "Readings from different meters cannot be compared.": "مختلف میٹرز کی ریڈنگز کا موازنہ نہیں ہو سکتا۔",
- "If the bill is for the wrong meter, contact your DISCO.": "اگر بل غلط میٹر کا ہے تو اپنی ڈسکو سے رابطہ کریں۔"
+ "If the bill is for the wrong meter, contact your DISCO.": "اگر بل غلط میٹر کا ہے تو اپنی ڈسکو سے رابطہ کریں۔",
+ "Could not save profile settings.": "پروفائل کی سیٹنگز محفوظ نہیں ہو سکیں۔",
+ "Invalid profile update.": "پروفائل کی معلومات درست نہیں ہیں۔",
+ "Request failed.": "درخواست ناکام رہی۔"
 }

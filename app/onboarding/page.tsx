@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, FileText, Gauge } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -15,20 +15,31 @@ const slides = [
 // S2 Onboarding
 export default function Onboarding() {
   const [i, setI] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const active = useRef(false);
   const router = useRouter();
   const { s, set, updateProfile } = useStore();
   const { t, dir } = useT();
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const finish = async () => {
+    if (busy) return;
+    setBusy(true);
     set({ onboarded: true });
     if (s.signedIn) {
       await updateProfile({ onboarded: true }).catch(() => {});
     }
+    if (!active.current) return;
     router.push("/login");
   };
   const S = slides[i];
   return (
     <main className="screen" dir={dir} style={{ background: "white" }}>
-      {i > 0 ? <TopBar title="" back={true} /> : <div style={{ height: 56 }} />}
+      {i > 0 ? <TopBar title="" back={() => setI((previous) => Math.max(0, previous - 1))} /> : <div style={{ height: 56 }} />}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: 24, textAlign: "center" }}>
         <div style={{ width: 160, height: 160, borderRadius: 32, background: "var(--primary-50)", display: "grid", placeItems: "center", color: "var(--primary-600)" }}>
           <S.icon size={72} />
@@ -44,13 +55,13 @@ export default function Onboarding() {
       <div className="controls" style={{ background: "white" }}>
         {i < 2 ? (
           <>
-            <Button onClick={() => setI(i + 1)}>{t("Next")}</Button>
-            <Button kind="link" onClick={finish}>{t("Skip")}</Button>
+            <Button onClick={() => setI(i + 1)} disabled={busy}>{t("Next")}</Button>
+            <Button kind="link" onClick={finish} disabled={busy}>{t("Skip")}</Button>
           </>
         ) : (
           <>
-            <Button onClick={finish}>{t("Get started")}</Button>
-            <Button kind="link" onClick={finish}>{t("Add my bill later")}</Button>
+            <Button onClick={finish} loading={busy} disabled={busy}>{t("Get started")}</Button>
+            <Button kind="link" onClick={finish} disabled={busy}>{t("Add my bill later")}</Button>
           </>
         )}
       </div>

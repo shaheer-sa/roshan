@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ChevronRight, Pencil, UserPlus } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -31,6 +31,13 @@ export default function Profile() {
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteErr, setDeleteErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     setNameInput(s.fullName);
@@ -66,13 +73,15 @@ export default function Profile() {
         meterNumber: cleanMeter || null,
         ...(resetHouseholdOnMeterChange ? { resetHouseholdOnMeterChange: true } : {}),
       });
+      if (!active.current) return;
       setConfirmMeterChange(false);
       setEditingProfile(false);
       toast.show(t("Profile saved."));
     } catch (e) {
+      if (!active.current) return;
       setProfileErr(t(e instanceof Error ? e.message : "Could not save profile."));
     } finally {
-      setSavingProfile(false);
+      if (active.current) setSavingProfile(false);
     }
   };
 
@@ -114,6 +123,7 @@ export default function Profile() {
     try {
       await updateProfile(patch);
     } catch (e) {
+      if (!active.current) return;
       toast.show(t(e instanceof Error ? e.message : "Could not save settings."), "error");
     }
   };
@@ -122,19 +132,22 @@ export default function Profile() {
     setBusy(true);
     try {
       await startEmpty();
+      if (!active.current) return;
       setConfirmReset(false);
-      router.push("/home");
+      router.replace("/home");
     } catch (e) {
+      if (!active.current) return;
       toast.show(t(e instanceof Error ? e.message : "Could not clear data."), "error");
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
   };
 
   const handleLogout = async () => {
     setBusy(true);
     await logout();
-    router.push("/login");
+    if (!active.current) return;
+    router.replace("/login");
   };
 
   const handleDeleteAccount = async () => {
@@ -146,12 +159,14 @@ export default function Profile() {
     setDeleteErr("");
     try {
       await resetAll(deletePassword);
+      if (!active.current) return;
       setConfirmDelete(false);
-      router.push("/");
+      router.replace("/");
     } catch (e) {
+      if (!active.current) return;
       setDeleteErr(t(e instanceof Error ? e.message : "Could not delete account."));
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
   };
 

@@ -11,6 +11,7 @@ import {
   type HistoryMonth,
   type Reading,
 } from "./data";
+import { preferencePatch, visiblePreferences, removePreferenceWrite, type PreferenceQueue } from "./profile-preferences";
 
 export type Lang = "en" | "ur";
 export type ScannedBill = {
@@ -99,14 +100,19 @@ export const guestSampleState = (overrides?: Partial<State>): State => ({
 });
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new Error("Network error. Check your connection and try again.");
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(typeof body?.error === "string" ? body.error : "Request failed.");
@@ -185,6 +191,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Guard against delayed async responses overwriting state after logout/account switch
   const sessionEpochRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const profileQueueRef = useRef<PreferenceQueue | null>(null);
+  const dismissQueueRef = useRef<{ epoch: number; tail: Promise<void>; pending: string[] } | null>(null);
 
   const loadAuthenticatedState = useCallback(async (epoch: number): Promise<boolean> => {
     abortRef.current?.abort();
@@ -198,6 +206,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const d = await res.json();
       if (epoch !== sessionEpochRef.current) return false;
 
+      profileQueueRef.current = null;
+      dismissQueueRef.current = null;
       setGuestCookie(false);
       try {
         localStorage.removeItem(LEGACY_KEY);
@@ -301,6 +311,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAuth = useCallback(async () => {
     const epoch = ++sessionEpochRef.current;
+    profileQueueRef.current = null;
+    dismissQueueRef.current = null;
     setReady(false);
     setS((prev) => emptyBootState({ lang: prev.lang, onboarded: prev.onboarded }));
     const ok = await loadAuthenticatedState(epoch);
@@ -311,6 +323,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const enterGuest = useCallback(() => {
     sessionEpochRef.current += 1;
     abortRef.current?.abort();
+    profileQueueRef.current = null;
+    dismissQueueRef.current = null;
     setGuestCookie(true);
     const prefs = readPrefs();
     let next: State | null = null;
@@ -339,6 +353,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     sessionEpochRef.current += 1;
     abortRef.current?.abort();
+    profileQueueRef.current = null;
+    dismissQueueRef.current = null;
     setGuestCookie(false);
     try {
       localStorage.removeItem(GUEST_KEY);
@@ -371,31 +387,76 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }));
         return;
       }
-      const d = await apiJson<{
-        profile: { fullName: string; phone: string; meterNumber: string };
-        lang: Lang;
-        onboarded: boolean;
-        settings: { photoReminder: boolean; warning200: boolean };
-        dismissed: string[];
-        meterReset?: boolean;
-      }>("/api/profile", {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-      });
-      if (epoch !== sessionEpochRef.current) return;
+      // Update the UI immediately, then serialize profile writes so rapid toggles
+      // cannot arrive out of order. Keep confirmed values for failure rollback.
+      let queue = profileQueueRef.current;
+      if (!queue || queue.epoch !== epoch) {
+        queue = {
+          epoch,
+          tail: Promise.resolve(),
+          confirmed: { lang: s.lang, ...s.settings },
+          pending: [],
+        };
+        profileQueueRef.current = queue;
+      }
+      const write = { patch: preferencePatch(patch) };
+      queue.pending.push(write);
+      const optimistic = write.patch;
       setS((prev) => ({
         ...prev,
-        fullName: d.profile.fullName,
-        phone: d.profile.phone,
-        meterNumber: d.profile.meterNumber,
-        lang: d.lang,
-        onboarded: d.onboarded,
-        settings: d.settings,
-        dismissed: d.dismissed,
-        ...(d.meterReset ? { readings: [], bill: null, scanned: null, history: [] } : {}),
+        lang: optimistic.lang ?? prev.lang,
+        settings: {
+          photoReminder: optimistic.photoReminder ?? prev.settings.photoReminder,
+          warning200: optimistic.warning200 ?? prev.settings.warning200,
+        },
       }));
+      const currentQueue = queue;
+      const run = currentQueue.tail.then(async () => {
+        if (epoch !== sessionEpochRef.current) return;
+        try {
+          const d = await apiJson<{
+            profile: { fullName: string; phone: string; meterNumber: string };
+            lang: Lang;
+            onboarded: boolean;
+            settings: { photoReminder: boolean; warning200: boolean };
+            meterReset?: boolean;
+          }>("/api/profile", {
+            method: "PATCH",
+            body: JSON.stringify(patch),
+          });
+          if (epoch !== sessionEpochRef.current) return;
+          currentQueue.confirmed = { lang: d.lang, ...d.settings };
+          removePreferenceWrite(currentQueue, write);
+          const visible = visiblePreferences(currentQueue);
+          setS((prev) => ({
+            ...prev,
+            fullName: d.profile.fullName,
+            phone: d.profile.phone,
+            meterNumber: d.profile.meterNumber,
+            onboarded: d.onboarded,
+            lang: visible.lang,
+            settings: { photoReminder: visible.photoReminder, warning200: visible.warning200 },
+            ...(d.meterReset ? { readings: [], bill: null, scanned: null, history: [] } : {}),
+          }));
+        } catch (error) {
+          if (epoch !== sessionEpochRef.current) return;
+          removePreferenceWrite(currentQueue, write);
+          const visible = visiblePreferences(currentQueue);
+          setS((prev) => ({
+            ...prev,
+            lang: optimistic.lang !== undefined ? visible.lang : prev.lang,
+            settings: {
+              photoReminder: optimistic.photoReminder !== undefined ? visible.photoReminder : prev.settings.photoReminder,
+              warning200: optimistic.warning200 !== undefined ? visible.warning200 : prev.settings.warning200,
+            },
+          }));
+          throw error; // Existing Profile/Alerts handlers show the translated error.
+        }
+      });
+      currentQueue.tail = run.catch(() => {});
+      await run;
     },
-    [s.signedIn]
+    [s.signedIn, s.lang, s.settings]
   );
 
   const addReading = useCallback<Ctx["addReading"]>(
@@ -588,12 +649,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }));
         return;
       }
-      const d = await apiJson<{ dismissed: string[] }>("/api/profile", {
-        method: "PATCH",
-        body: JSON.stringify({ dismissAlertId: alertId }),
+      let queue = dismissQueueRef.current;
+      if (!queue || queue.epoch !== epoch) {
+        queue = { epoch, tail: Promise.resolve(), pending: [] };
+        dismissQueueRef.current = queue;
+      }
+      if (!queue.pending.includes(alertId)) queue.pending.push(alertId);
+      setS((prev) => ({
+        ...prev,
+        dismissed: prev.dismissed.includes(alertId) ? prev.dismissed : [...prev.dismissed, alertId],
+      }));
+      const currentQueue = queue;
+      const run = currentQueue.tail.then(async () => {
+        if (epoch !== sessionEpochRef.current) return;
+        try {
+          const d = await apiJson<{ dismissed: string[] }>("/api/profile", {
+            method: "PATCH",
+            body: JSON.stringify({ dismissAlertId: alertId }),
+          });
+          if (epoch !== sessionEpochRef.current) return;
+          currentQueue.pending = currentQueue.pending.filter((id) => id !== alertId);
+          setS((prev) => ({
+            ...prev,
+            dismissed: Array.from(new Set([...d.dismissed, ...currentQueue.pending])),
+          }));
+        } catch (error) {
+          if (epoch !== sessionEpochRef.current) return;
+          currentQueue.pending = currentQueue.pending.filter((id) => id !== alertId);
+          setS((prev) => ({
+            ...prev,
+            dismissed: prev.dismissed.filter((id) => id !== alertId || currentQueue.pending.includes(id)),
+          }));
+          throw error;
+        }
       });
-      if (epoch !== sessionEpochRef.current) return;
-      setS((prev) => ({ ...prev, dismissed: d.dismissed }));
+      currentQueue.tail = run.catch(() => {});
+      await run;
     },
     [s.signedIn]
   );
@@ -608,6 +699,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       sessionEpochRef.current += 1;
       abortRef.current?.abort();
+      profileQueueRef.current = null;
+      dismissQueueRef.current = null;
       setGuestCookie(false);
       try {
         localStorage.removeItem(GUEST_KEY);

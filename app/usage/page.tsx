@@ -31,7 +31,7 @@ export default function Usage() {
       <main className="screen" dir={dir}>
         <TopBar title={t("Usage")} />
         <EmptyState icon={<ChartColumn size={32} />} title={t("No usage yet")} text={t("Your usage chart will appear after your first bill.")}
-          action={<Button onClick={() => router.push("/camera?mode=bill")}>{t("Add my bill")}</Button>} />
+          action={<Button onClick={() => router.push("/camera?mode=bill&from=usage")}>{t("Add my bill")}</Button>} />
         <BottomNav />
       </main>
     );

@@ -21,25 +21,56 @@ function CameraScreen() {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const active = useRef(false);
+  const from = params.get("from");
+  const backTarget =
+    from === "home"
+      ? "/home"
+      : from === "usage"
+        ? "/usage"
+        : from === "alerts"
+          ? "/alerts"
+          : params.get("mode") !== "bill"
+            ? "/home"
+            : "/bill";
+  const nextRoute = (target: "reading" | "details", manual = false) => {
+    const query = new URLSearchParams();
+    if (manual) query.set("manual", "1");
+    if (from) query.set("from", from);
+    const qs = query.toString();
+    const base = target === "reading" ? "/reading" : "/bill/details";
+    return qs ? `${base}?${qs}` : base;
+  };
 
   const start = useCallback(async () => {
     setPhase("starting");
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+      if (!active.current) { s.getTracks().forEach((track) => track.stop()); return; }
+      stream.current?.getTracks().forEach((track) => track.stop());
       stream.current = s;
       if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
+      if (!active.current) { s.getTracks().forEach((track) => track.stop()); return; }
       setPhase("live");
     } catch {
+      if (!active.current) return;
       setPhase("denied");
     }
   }, []);
 
   useEffect(() => {
+    active.current = true;
     start();
-    return () => stream.current?.getTracks().forEach((t) => t.stop());
+    return () => {
+      active.current = false;
+      if (transitionTimer.current !== null) clearTimeout(transitionTimer.current);
+      stream.current?.getTracks().forEach((t) => t.stop());
+    };
   }, [start]);
 
   const analyse = (draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, w: number, h: number) => {
+    if (!active.current || transitionTimer.current !== null) return;
     const scale = Math.min(1, 640 / w);
     const cw = Math.round(w * scale), ch = Math.round(h * scale);
     const c = document.createElement("canvas"); c.width = cw; c.height = ch;
@@ -50,9 +81,11 @@ function CameraScreen() {
     const photo = c.toDataURL("image/jpeg", 0.7);
     setPhase("reading");
     stream.current?.getTracks().forEach((t) => t.stop());
-    setTimeout(() => {
-      if (mode === "meter") { set({ pendingPhoto: photo }); router.push("/reading"); }
-      else { set({ pendingPhoto: photo, scanned: { ...scannedBill(), checked: false } }); router.push("/bill/details"); }
+    transitionTimer.current = setTimeout(() => {
+      transitionTimer.current = null;
+      if (!active.current) return;
+      if (mode === "meter") { set({ pendingPhoto: photo }); router.push(nextRoute("reading")); }
+      else { set({ pendingPhoto: photo, scanned: { ...scannedBill(), checked: false } }); router.push(nextRoute("details")); }
     }, 1500);
   };
 
@@ -63,9 +96,14 @@ function CameraScreen() {
   };
   const fromFile = (f: File | undefined) => {
     if (!f) return;
+    const url = URL.createObjectURL(f);
     const img = new Image();
-    img.onload = () => analyse((ctx, w, h) => ctx.drawImage(img, 0, 0, w, h), img.naturalWidth, img.naturalHeight);
-    img.src = URL.createObjectURL(f);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      analyse((ctx, w, h) => ctx.drawImage(img, 0, 0, w, h), img.naturalWidth, img.naturalHeight);
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
   };
 
   const hint = mode === "meter" ? t("Wait for the number marked kWh, then take the photo.") : t("Fit the whole bill inside the frame");
@@ -73,10 +111,15 @@ function CameraScreen() {
   return (
     <main className="screen" dir={dir} style={{ background: "#0b0f19", color: "white", position: "relative" }}>
       <header className="row" style={{ padding: "8px 8px 0", gap: 8 }}>
-        <button className="iconbtn" style={{ color: "white" }} aria-label="Back" onClick={() => router.back()}><ArrowLeft size={24} /></button>
+        <button className="iconbtn" style={{ color: "white" }} aria-label="Back" onClick={() => {
+          active.current = false;
+          if (transitionTimer.current !== null) clearTimeout(transitionTimer.current);
+          stream.current?.getTracks().forEach((track) => track.stop());
+          router.replace(backTarget);
+        }}><ArrowLeft size={24} /></button>
         <div className="seg dark" style={{ flex: 1, marginRight: 56 }} role="group" aria-label={t("What are you photographing?")}>
-          <button aria-pressed={mode === "bill"} onClick={() => { setMode("bill"); if (phase === "blurry") setPhase("live"); }}>{t("Bill")}</button>
-          <button aria-pressed={mode === "meter"} onClick={() => { setMode("meter"); if (phase === "blurry") setPhase("live"); }}>{t("Meter")}</button>
+          <button aria-pressed={mode === "bill"} disabled={phase === "reading"} onClick={() => { setMode("bill"); if (phase === "blurry") setPhase("live"); }}>{t("Bill")}</button>
+          <button aria-pressed={mode === "meter"} disabled={phase === "reading"} onClick={() => { setMode("meter"); if (phase === "blurry") setPhase("live"); }}>{t("Meter")}</button>
         </div>
       </header>
 
@@ -92,7 +135,12 @@ function CameraScreen() {
             <p className="t-body" style={{ opacity: 0.85 }}>{t("Allow camera access in Settings, or type the reading yourself.")}</p>
             <div style={{ width: 280, display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
               <Button onClick={start}>{t("Open Settings")}</Button>
-              <Button kind="link" style={{ color: "white" }} onClick={() => router.push(mode === "meter" ? "/reading?manual=1" : "/bill/details?manual=1")}>{t("Type it myself")}</Button>
+              <Button kind="link" style={{ color: "white" }} onClick={() => {
+                active.current = false;
+                if (transitionTimer.current !== null) clearTimeout(transitionTimer.current);
+                stream.current?.getTracks().forEach((track) => track.stop());
+                router.push(mode === "meter" ? nextRoute("reading", true) : nextRoute("details", true));
+              }}>{t("Type it myself")}</Button>
             </div>
             <p className="t-caption" style={{ opacity: 0.7, maxWidth: 280 }}>{t("Tip: tap the lock icon in the address bar, set Camera to Allow, then tap Open Settings again.")}</p>
           </div>
@@ -122,7 +170,7 @@ function CameraScreen() {
             <span style={{ width: 48 }} />
           </div>
           <button className="t-small" style={{ color: "#93c5fd", fontWeight: 600, minHeight: 40 }} onClick={() => setHelp(true)}>{t("Which number should I photograph?")}</button>
-          <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => fromFile(e.target.files?.[0])} />
+          <input ref={file} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { fromFile(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
       )}
 

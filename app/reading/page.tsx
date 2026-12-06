@@ -10,7 +10,10 @@ import { useT } from "@/lib/i18n";
 
 function ReadingScreen() {
   const router = useRouter();
-  const manual = useSearchParams().get("manual") === "1";
+  const params = useSearchParams();
+  const manual = params.get("manual") === "1";
+  const from = params.get("from");
+  const cameraUrl = from ? `/camera?mode=meter&from=${encodeURIComponent(from)}` : "/camera?mode=meter";
   const { s, ready, addReading } = useStore();
   const { t, dir } = useT();
   const toast = useToast();
@@ -42,6 +45,22 @@ function ReadingScreen() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const active = useRef(false);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      if (exitTimer.current !== null) clearTimeout(exitTimer.current);
+      if (focusTimer.current !== null) clearTimeout(focusTimer.current);
+    };
+  }, []);
+  const backToCamera = () => {
+    active.current = false;
+    if (exitTimer.current !== null) clearTimeout(exitTimer.current);
+    router.replace(cameraUrl);
+  };
 
   useEffect(() => {
     if (!ready || syncedInitial) return;
@@ -85,6 +104,7 @@ function ReadingScreen() {
         source: manual ? "typed" : "photo",
         readingDate: now,
       });
+      if (!active.current) return;
       const updated = [...sortedReadings, { value: num, date: now, source: manual ? ("typed" as const) : ("photo" as const) }];
       const u = usage(updated);
       setSaved(true);
@@ -93,18 +113,19 @@ function ReadingScreen() {
           ? t("Reading saved. {u} units used, {l} left before 200.", { u: u.used, l: u.left })
           : t("Reading saved.")
       );
-      setTimeout(() => router.push("/home"), 1400);
+      exitTimer.current = setTimeout(() => { if (active.current) router.replace("/home"); }, 1400);
     } catch (err) {
+      if (!active.current) return;
       setError(t(err instanceof Error ? err.message : "Could not save meter reading."));
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
   };
 
   if (!ready) {
     return (
       <main className="screen" dir={dir} aria-busy="true">
-        <TopBar title={t("Check the reading")} back="/camera?mode=meter" />
+        <TopBar title={t("Check the reading")} back={backToCamera} />
         <div className="content">
           <div className="skel" style={{ height: 180 }} />
           <div className="skel" style={{ height: 72 }} />
@@ -115,7 +136,7 @@ function ReadingScreen() {
 
   return (
     <main className="screen" dir={dir}>
-      <TopBar title={t("Check the reading")} back="/camera?mode=meter" />
+      <TopBar title={t("Check the reading")} back={backToCamera} />
       <div className="content">
         {!manual && (
           <div className="row">
@@ -193,19 +214,19 @@ function ReadingScreen() {
         <Button onClick={confirm} loading={busy} disabled={saved || busy}>
           {t("Confirm")}
         </Button>
-        <Button kind="secondary" onClick={() => router.push("/camera?mode=meter")} disabled={busy}>
+        <Button kind="secondary" onClick={backToCamera} disabled={busy}>
           {t("Retake photo")}
         </Button>
         {!manual && (
           <Button
             kind="link"
-            disabled={busy}
+            disabled={saved || busy}
             onClick={() => {
               setDigits(Array(5).fill(""));
               setUnsure(null);
               setError("");
-              router.replace("/reading?manual=1");
-              setTimeout(() => boxes.current[0]?.focus(), 50);
+              router.replace(from ? `/reading?manual=1&from=${encodeURIComponent(from)}` : "/reading?manual=1");
+              focusTimer.current = setTimeout(() => boxes.current[0]?.focus(), 50);
             }}
           >
             {t("Type it myself")}

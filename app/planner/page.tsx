@@ -18,8 +18,23 @@ export default function Planner() {
   const toast = useToast();
   const [plan, setPlan] = useState<Appliance[]>(s.appliances);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; startX: number; startH: number } | null>(null);
+  const active = useRef(false);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      if (exitTimer.current !== null) clearTimeout(exitTimer.current);
+    };
+  }, []);
+  const backToAppliances = () => {
+    active.current = false;
+    if (exitTimer.current !== null) clearTimeout(exitTimer.current);
+    router.replace("/appliances");
+  };
 
   useEffect(() => {
     if (ready) setPlan(s.appliances);
@@ -43,19 +58,22 @@ export default function Planner() {
     setBusy(true);
     try {
       await savePlannerHours(plan);
+      if (!active.current) return;
+      setSaved(true);
       toast.show(t("Plan saved"));
-      setTimeout(() => router.push("/home"), 1200);
+      exitTimer.current = setTimeout(() => { if (active.current) router.replace("/home"); }, 1200);
     } catch (err) {
+      if (!active.current) return;
       toast.show(t(err instanceof Error ? err.message : "Could not save plan."), "error");
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
   };
 
   if (!ready) {
     return (
       <main className="screen" dir={dir} aria-busy="true">
-        <TopBar title={t("Plan your day")} back="/appliances" />
+        <TopBar title={t("Plan your day")} back={backToAppliances} />
         <div className="content">
           <div className="skel" style={{ height: 96 }} />
           <div className="skel" style={{ height: 180 }} />
@@ -68,11 +86,11 @@ export default function Planner() {
   if (!plan.length) {
     return (
       <main className="screen" dir={dir}>
-        <TopBar title={t("Plan your day")} back="/appliances" />
+        <TopBar title={t("Plan your day")} back={backToAppliances} />
         <div className="empty">
           <p className="t-body sub">{t("Add appliances first to plan their hours.")}</p>
           <div style={{ width: 280 }}>
-            <Button onClick={() => router.push("/appliances")}>{t("Add appliance")}</Button>
+            <Button onClick={() => router.replace("/appliances")}>{t("Add appliance")}</Button>
           </div>
         </div>
         <BottomNav />
@@ -82,7 +100,7 @@ export default function Planner() {
 
   return (
     <main className="screen" dir={dir}>
-      <TopBar title={t("Plan your day")} back="/appliances" />
+      <TopBar title={t("Plan your day")} back={backToAppliances} />
       <div className="content">
         <section className="card between" aria-live="polite">
           <div>
@@ -149,7 +167,7 @@ export default function Planner() {
         </section>
       </div>
       <div className="controls">
-        <Button onClick={save} loading={busy} disabled={busy}>{t("Save plan")}</Button>
+        <Button onClick={save} loading={busy} disabled={busy || saved}>{t("Save plan")}</Button>
       </div>
       <BottomNav />
       {toast.node}

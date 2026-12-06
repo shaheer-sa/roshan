@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Pencil } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -31,10 +31,20 @@ function validate(k: Key, v: string): string {
 
 function DetailsBody() {
   const router = useRouter();
-  const manual = useSearchParams().get("manual") === "1";
+  const params = useSearchParams();
+  const manual = params.get("manual") === "1";
+  const from = params.get("from");
+  const backCamera = from ? `/camera?mode=bill&from=${encodeURIComponent(from)}` : "/camera?mode=bill";
   const { s, saveBillDetails } = useStore();
   const { t, dir } = useT();
   const base = s.scanned ?? { ...scannedBill(), checked: false };
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   const [vals, setVals] = useState<Record<Key, string>>({
     meterNumber: manual ? (s.meterNumber || "") : base.meterNumber,
@@ -84,17 +94,24 @@ function DetailsBody() {
         billingMonth: vals.billingMonth.trim(),
         periodDays: base.periodDays,
       });
+      if (!active.current) return;
       router.push("/bill/check");
     } catch (err) {
+      if (!active.current) return;
       setSubmitErr(t(err instanceof Error ? err.message : "Could not save bill details."));
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
+  };
+
+  const backToCamera = () => {
+    active.current = false;
+    router.replace(backCamera);
   };
 
   return (
     <main className="screen" dir={dir}>
-      <TopBar title={t("Check bill details")} back="/camera?mode=bill" />
+      <TopBar title={t("Check bill details")} back={backToCamera} />
       <div className="content">
         {!manual && (
           <div className="between card" style={{ padding: 12 }}>
@@ -104,7 +121,7 @@ function DetailsBody() {
                 : <div style={{ width: 48, height: 48, borderRadius: 8, background: "var(--n-300)" }} />}
               <span className="t-small" style={{ fontWeight: 600 }}>{t("Bill photo")}</span>
             </div>
-            <Button kind="link" onClick={() => router.push("/camera?mode=bill")}>{t("Retake")}</Button>
+            <Button kind="link" onClick={backToCamera} disabled={busy}>{t("Retake")}</Button>
           </div>
         )}
         <section>
@@ -206,10 +223,12 @@ function DetailsBody() {
 function Details() {
   const { ready } = useStore();
   const { t, dir } = useT();
+  const from = useSearchParams().get("from");
+  const backCamera = from ? `/camera?mode=bill&from=${encodeURIComponent(from)}` : "/camera?mode=bill";
   if (!ready) {
     return (
       <main className="screen" dir={dir} aria-busy="true">
-        <TopBar title={t("Check bill details")} back="/camera?mode=bill" />
+        <TopBar title={t("Check bill details")} back={backCamera} />
         <div className="content">
           <div className="skel" style={{ height: 72 }} />
           <div className="skel" style={{ height: 240 }} />

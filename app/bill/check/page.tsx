@@ -241,9 +241,9 @@ export default function BillCheck() {
             {failed.length > 0 ? (
               <Button onClick={() => router.push("/complaint")}>{t("Start complaint")}</Button>
             ) : allPass ? (
-              <Button onClick={() => router.push("/home")}>{t("Done")}</Button>
+              <Button onClick={() => router.replace("/home")}>{t("Done")}</Button>
             ) : null}
-            <Button kind="link" onClick={() => router.push("/bill")}>{t("Back to bill")}</Button>
+            <Button kind="link" onClick={() => router.replace("/bill")}>{t("Back to bill")}</Button>
           </div>
         </>
       )}
