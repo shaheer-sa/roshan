@@ -37,6 +37,11 @@ export default function Appliances() {
       setErr(t("Hours per day can’t be more than 24. Enter a number from 0 to 24."));
       return;
     }
+    // The planner moves in half-hour steps, so the form uses the same steps (no silent rounding later).
+    if (Math.round(h * 2) !== h * 2) {
+      setErr(t("Use whole or half hours, e.g. 7 or 7.5."));
+      return;
+    }
 
     setBusy(true);
     setErr("");

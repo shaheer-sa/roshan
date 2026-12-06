@@ -1,6 +1,5 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import type { User } from "@supabase/supabase-js";
 import { createClient as createServerSupabase } from "./supabase/server";
 import { isAdminConfigured } from "./supabase/admin";
 import { getSupabasePublicConfig } from "./supabase/env";
@@ -66,20 +65,26 @@ export function ensureConfigured(requireAdmin = false): NextResponse | null {
   return null;
 }
 
+/** The few user fields the API routes need. */
+export type AuthUser = { id: string; email?: string; user_metadata: Record<string, unknown> };
+
+/**
+ * Verifies the signed-in user. getClaims() checks the session JWT locally when the project uses
+ * asymmetric signing keys (no round trip to Supabase Auth on every request) and falls back to the
+ * Auth server otherwise, so every API call answers faster.
+ */
 export async function requireAuthUser(): Promise<
-  { user: User; supabase: Awaited<ReturnType<typeof createServerSupabase>>; errorResponse: null } |
+  { user: AuthUser; supabase: Awaited<ReturnType<typeof createServerSupabase>>; errorResponse: null } |
   { user: null; supabase: null; errorResponse: NextResponse }
 > {
   const cfgErr = ensureConfigured(false);
   if (cfgErr) return { user: null, supabase: null, errorResponse: cfgErr };
 
   const supabase = await createServerSupabase();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getClaims();
+  const claims = data?.claims;
 
-  if (error || !user) {
+  if (error || !claims?.sub) {
     return {
       user: null,
       supabase: null,
@@ -87,7 +92,11 @@ export async function requireAuthUser(): Promise<
     };
   }
 
-  return { user, supabase, errorResponse: null };
+  return {
+    user: { id: claims.sub, email: claims.email, user_metadata: (claims.user_metadata ?? {}) as Record<string, unknown> },
+    supabase,
+    errorResponse: null,
+  };
 }
 
 export async function parseJsonBody(req: Request): Promise<{ data: unknown; errorResponse: null } | { data: null; errorResponse: NextResponse }> {

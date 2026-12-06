@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText } from "lucide-react";
+import { FilePlus2, FileText } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { pad5 } from "@/lib/calc";
 import { BottomNav, Button, EmptyState, TopBar } from "@/components/ui";
@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n";
 export default function BillExplorer() {
   const router = useRouter();
   const { s, ready } = useStore();
-  const { t, urdu, dir } = useT();
+  const { t, rs, change, urdu, dir } = useT();
   const [sel, setSel] = useState(0);
 
   if (!ready) {
@@ -35,7 +35,7 @@ export default function BillExplorer() {
           icon={<FileText size={32} />}
           title={t("No bill added yet")}
           text={t("Add your bill to see each charge explained in simple words.")}
-          action={<Button onClick={() => router.push("/camera?mode=bill")}>{t("Add bill")}</Button>}
+          action={<Button onClick={() => router.push("/camera?mode=bill&from=bill")}>{t("Add bill")}</Button>}
         />
         <BottomNav />
       </main>
@@ -47,7 +47,6 @@ export default function BillExplorer() {
   const total = charges.reduce((x, c) => x + c.amount, 0);
   const safeSel = sel < charges.length ? sel : 0;
   const c = charges[safeSel];
-  const rs = (n: number) => (urdu ? `${n.toLocaleString("en-PK")} روپے` : `Rs ${n.toLocaleString("en-PK")}`);
 
   return (
     <main className="screen" dir={dir}>
@@ -95,7 +94,7 @@ export default function BillExplorer() {
                 <h2 className="t-h2" style={{ margin: "4px 0" }}>{t(c.full)}</h2>
                 <p className="t-body sub">{t(c.meaning)}</p>
                 <p className="t-small" style={{ marginTop: 8, fontWeight: 600 }}>
-                  {t("This month: Rs {amount} ({change})", { amount: c.amount, change: c.change })}
+                  {t("This month: Rs {amount} ({change})", { amount: c.amount.toLocaleString("en-PK"), change: change(c.change) })}
                 </p>
                 <Button kind="link" onClick={() => setSel((safeSel + 1) % charges.length)}>
                   {t("Next charge")}
@@ -107,6 +106,10 @@ export default function BillExplorer() {
       </div>
       <div className="controls">
         <Button onClick={() => router.push("/bill/check")}>{t("Check this bill")}</Button>
+        <Button kind="secondary" onClick={() => router.push("/camera?mode=bill&from=bill")}>
+          <FilePlus2 size={20} />
+          {t("Add new bill")}
+        </Button>
       </div>
       <BottomNav />
     </main>

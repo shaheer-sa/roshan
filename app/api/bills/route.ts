@@ -1,6 +1,8 @@
 import { ensureConfigured, jsonError, jsonOk, parseJsonBody, requireAuthUser, verifySameOrigin } from "@/lib/api-helpers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { billCheckPatchSchema, billCreateSchema, isValidReadingDate } from "@/lib/validation";
+import { checkBill, estimateCharges, historyEntry } from "@/lib/calc";
+import type { HistoryMonth, Reading } from "@/lib/data";
 
 export async function POST(req: Request) {
   const csrf = verifySameOrigin(req);
@@ -27,12 +29,15 @@ export async function POST(req: Request) {
   }
 
   const d = parsed.data;
-  const charges = d.charges ?? [];
+  const units = d.previousReading != null ? d.presentReading - d.previousReading : null;
+  const charges = d.charges?.length ? d.charges : units != null ? estimateCharges(units) : [];
   const isComplete = d.previousReading != null && charges.length > 0;
+  // The bill's units go into the 12-month usage chart (same rule as guest mode).
+  const history = units != null ? historyEntry(d.billingMonth, dt.iso, units) : null;
 
-  // Single atomic PostgreSQL transaction: saves bill + establishes "bill" consumption baseline
+  // Single atomic PostgreSQL transaction: saves bill + usage baseline + 12-month history (migration 003)
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("save_bill_with_baseline", {
+  const args = {
     p_user_id: user.id,
     p_billing_month: d.billingMonth,
     p_meter_number: d.meterNumber,
@@ -42,7 +47,12 @@ export async function POST(req: Request) {
     p_period_days: d.periodDays,
     p_charges: charges,
     p_is_complete: isComplete,
-  });
+  };
+  let { data, error } = await admin.rpc("save_bill_with_baseline", { ...args, p_history_entry: history });
+  if (error && (error.code === "PGRST202" || error.code === "42883")) {
+    // Migration 003 not applied yet: fall back to the older function so saving still works.
+    ({ data, error } = await admin.rpc("save_bill_with_baseline", args));
+  }
 
   if (error || !data) {
     if (error?.code === "22023") {
@@ -74,6 +84,7 @@ export async function POST(req: Request) {
     } | null;
     readingInserted: boolean;
     meterMatches?: boolean;
+    history?: HistoryMonth[];
   };
 
   return jsonOk(
@@ -91,6 +102,7 @@ export async function POST(req: Request) {
       reading: result.reading ?? null,
       readingInserted: result.readingInserted,
       meterMatches: result.meterMatches ?? true,
+      ...(Array.isArray(result.history) ? { history: result.history } : {}),
     },
     201
   );
@@ -118,14 +130,14 @@ export async function PATCH(req: Request) {
   const [{ data: bill }, { data: profile }, { data: photos }] = await Promise.all([
     supabase
       .from("bills")
-      .select("id, meter_number, present_reading, reading_date, period_days")
+      .select("id, billing_month, meter_number, present_reading, reading_date, period_days")
       .eq("id", parsed.data.billId)
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase.from("profiles").select("meter_number").eq("id", user.id).maybeSingle(),
     supabase
       .from("meter_readings")
-      .select("value, reading_date")
+      .select("value, reading_date, source")
       .eq("user_id", user.id)
       .neq("source", "bill"),
   ]);
@@ -134,21 +146,21 @@ export async function PATCH(req: Request) {
     return jsonError("Bill not found.", 404);
   }
 
-  const billTs = Date.parse(bill.reading_date);
-  const near = (photos ?? [])
-    .map((p) => ({ value: p.value as number, gap: Math.abs(Date.parse(p.reading_date as string) - billTs) }))
-    .filter((x) => x.gap <= 3 * 86400000)
-    .sort((a, b) => a.gap - b.gap)[0];
-
-  const meterMismatch = Boolean(profile?.meter_number && bill.meter_number !== profile.meter_number);
-  const extra = !meterMismatch && near && bill.present_reading > near.value ? bill.present_reading - near.value : 0;
-  const periodFail = bill.period_days > 30;
-  const checkStatus: "pass" | "fail" | "unknown" =
-    meterMismatch || extra > 0 || periodFail
-      ? "fail"
-      : !near || !profile?.meter_number
-      ? "unknown"
-      : "pass";
+  // Exactly the same rules as the Bill Check screen (lib/calc.ts checkBill).
+  const readings: Reading[] = (photos ?? []).map((p) => ({ value: p.value as number, date: p.reading_date as string, source: p.source as Reading["source"] }));
+  const result = checkBill(
+    {
+      meterNumber: bill.meter_number,
+      presentReading: bill.present_reading,
+      readingDate: bill.reading_date,
+      billingMonth: bill.billing_month,
+      periodDays: bill.period_days,
+    },
+    readings,
+    profile?.meter_number ?? ""
+  );
+  const checkStatus = result.status;
+  const extra = result.extra;
 
   const admin = createAdminClient();
   const { error } = await admin

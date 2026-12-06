@@ -8,7 +8,7 @@ export async function POST(req: Request) {
 
   const auth = await requireAuthUser();
   if (auth.errorResponse) return auth.errorResponse;
-  const { user, supabase } = auth;
+  const { user } = auth;
 
   const cfgErr = ensureConfigured(true);
   if (cfgErr) return cfgErr;
@@ -30,41 +30,8 @@ export async function POST(req: Request) {
     readingIso = dt.iso;
   }
 
-  // Application-level chronological check before locked DB insert
-  const [{ data: prevRow }, { data: nextRow }] = await Promise.all([
-    supabase
-      .from("meter_readings")
-      .select("value")
-      .eq("user_id", user.id)
-      .lte("reading_date", readingIso)
-      .order("reading_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("meter_readings")
-      .select("value")
-      .eq("user_id", user.id)
-      .gt("reading_date", readingIso)
-      .order("reading_date", { ascending: true })
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
-  ]);
-
-  if (prevRow && parsed.data.value < prevRow.value) {
-    return jsonError(
-      `This is lower than your previous reading (${String(prevRow.value).padStart(5, "0")}).`,
-      422
-    );
-  }
-  if (nextRow && parsed.data.value > nextRow.value) {
-    return jsonError(
-      `This is higher than a later reading (${String(nextRow.value).padStart(5, "0")}).`,
-      422
-    );
-  }
-
+  // One round trip: the database trigger (validate_meter_reading) already locks the user's rows and
+  // checks that readings never go down over time, so no extra "previous/next" queries are needed here.
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("meter_readings")
@@ -79,7 +46,11 @@ export async function POST(req: Request) {
 
   if (error) {
     if (error.code === "22023") {
-      return jsonError("Reading conflicts with chronological order or date range.", 422);
+      const lower = /lower than previous reading \((\d+)\)/.exec(error.message ?? "");
+      if (lower) return jsonError(`This is lower than your previous reading (${lower[1].padStart(5, "0")}).`, 422);
+      const higher = /exceed later reading \((\d+)\)/.exec(error.message ?? "");
+      if (higher) return jsonError(`This is higher than a later reading (${higher[1].padStart(5, "0")}).`, 422);
+      return jsonError("Enter a valid reading date that is not in the future.", 422);
     }
     return jsonError("Could not save meter reading.", 500);
   }

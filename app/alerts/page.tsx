@@ -64,7 +64,7 @@ export default function Alerts() {
               <button
                 className="iconbtn"
                 aria-label={t("Dismiss alert")}
-                style={{ position: "absolute", top: 0, right: 0, width: 40, height: 40 }}
+                style={{ position: "absolute", top: 0, insetInlineEnd: 0, width: 40, height: 40 }}
                 onClick={() => onDismiss(a.id)}
               >
                 <X size={18} />

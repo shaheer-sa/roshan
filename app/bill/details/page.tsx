@@ -10,17 +10,21 @@ import { Banner, Button, TopBar } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 import { BarChart } from "@/components/gauge";
 
-type Key = "meterNumber" | "presentReading" | "readingDate" | "billingMonth";
+type Key = "meterNumber" | "previousReading" | "presentReading" | "readingDate" | "billingMonth";
 const labels: Record<Key, string> = {
   meterNumber: "Meter number",
+  previousReading: "Previous reading",
   presentReading: "Present reading",
   readingDate: "Reading date",
   billingMonth: "Billing month",
 };
 
-function validate(k: Key, v: string): string {
+function validate(k: Key, v: string, all: Record<Key, string>): string {
   if (k === "meterNumber" && !/^\d{8}$/.test(v.trim())) return "Meter number has 8 digits.";
-  if (k === "presentReading" && !/^\d{5}$/.test(v.trim())) return "Reading has 5 digits.";
+  if ((k === "presentReading" || k === "previousReading") && !/^\d{5}$/.test(v.trim())) return "Reading has 5 digits.";
+  if (k === "previousReading" && /^\d{5}$/.test(all.presentReading.trim()) && Number(v) > Number(all.presentReading)) {
+    return "Previous reading can't be more than the present reading.";
+  }
   if (k === "billingMonth" && (v.trim().length < 3 || v.trim().length > 40)) return "Enter the billing month.";
   if (k === "readingDate") {
     const dt = isValidReadingDate(v);
@@ -37,7 +41,8 @@ function DetailsBody() {
   const backCamera = from ? `/camera?mode=bill&from=${encodeURIComponent(from)}` : "/camera?mode=bill";
   const { s, saveBillDetails } = useStore();
   const { t, dir } = useT();
-  const base = s.scanned ?? { ...scannedBill(), checked: false };
+  // The simulated scan from the camera; rebuilt from the household's data if the page was reloaded.
+  const base = s.draftBill ?? scannedBill({ readings: s.readings, meterNumber: s.meterNumber, lastBill: s.bill });
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
@@ -48,11 +53,12 @@ function DetailsBody() {
 
   const [vals, setVals] = useState<Record<Key, string>>({
     meterNumber: manual ? (s.meterNumber || "") : base.meterNumber,
+    previousReading: manual ? (s.bill ? pad5(s.bill.presentReading) : "") : base.previousReading != null ? pad5(base.previousReading) : "",
     presentReading: manual ? "" : pad5(base.presentReading),
     readingDate: manual ? localDateInput() : localDateInput(base.readingDate),
     billingMonth: manual ? monthLabel(new Date().toISOString()) : base.billingMonth,
   });
-  const [unsure, setUnsure] = useState<Key | null>(manual || base.checked ? null : "presentReading");
+  const [unsure, setUnsure] = useState<Key | null>(manual ? null : "presentReading");
   const [editing, setEditing] = useState<Key | "all" | null>(manual ? "all" : null);
   const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
   const [submitErr, setSubmitErr] = useState("");
@@ -67,7 +73,7 @@ function DetailsBody() {
   const confirm = async () => {
     const errs: Partial<Record<Key, string>> = {};
     (Object.keys(vals) as Key[]).forEach((k) => {
-      const e = validate(k, vals[k]);
+      const e = validate(k, vals[k], vals);
       if (e) errs[k] = e;
     });
     setErrors(errs);
@@ -89,13 +95,15 @@ function DetailsBody() {
 
       await saveBillDetails({
         meterNumber: vals.meterNumber.trim(),
+        previousReading: Number(vals.previousReading.trim()),
         presentReading: Number(vals.presentReading.trim()),
         readingDate: dt.iso,
         billingMonth: vals.billingMonth.trim(),
-        periodDays: base.periodDays,
+        periodDays: manual ? 30 : base.periodDays,
       });
       if (!active.current) return;
-      router.push("/bill/check");
+      // Replace so the device back button cannot return to an already-saved form.
+      router.replace(from ? `/bill/check?from=${encodeURIComponent(from)}` : "/bill/check");
     } catch (err) {
       if (!active.current) return;
       setSubmitErr(t(err instanceof Error ? err.message : "Could not save bill details."));
@@ -117,7 +125,7 @@ function DetailsBody() {
           <div className="between card" style={{ padding: 12 }}>
             <div className="row">
               {s.pendingPhoto
-                ? <img src={s.pendingPhoto} alt="Your bill photo" style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 8 }} />
+                ? <img src={s.pendingPhoto} alt={t("Your bill photo")} style={{ width: 48, height: 48, objectFit: "cover", borderRadius: 8 }} />
                 : <div style={{ width: 48, height: 48, borderRadius: 8, background: "var(--n-300)" }} />}
               <span className="t-small" style={{ fontWeight: 600 }}>{t("Bill photo")}</span>
             </div>
@@ -151,7 +159,7 @@ function DetailsBody() {
                 <div className="between">
                   <span className="t-small muted">{t(labels[k])}</span>
                   {!isEditing(k) && (
-                    <button className="iconbtn" style={{ width: 36, height: 36 }} aria-label={t(labels[k])} onClick={() => setEditing(k)}>
+                    <button className="iconbtn" style={{ width: 40, height: 40 }} aria-label={t("Edit {x}", { x: t(labels[k]) })} onClick={() => setEditing(k)}>
                       <Pencil size={16} />
                     </button>
                   )}
@@ -159,23 +167,32 @@ function DetailsBody() {
                 {isEditing(k) ? (
                   <div className={`input ${errors[k] ? "error" : ""}`} style={{ height: 44 }}>
                     <input
-                      aria-label={labels[k]}
+                      aria-label={t(labels[k])}
                       type={k === "readingDate" ? "date" : "text"}
                       inputMode={k === "billingMonth" || k === "readingDate" ? undefined : "numeric"}
                       value={vals[k]}
+                      dir={k === "billingMonth" ? undefined : "ltr"}
                       onChange={(e) => {
-                        setVals({ ...vals, [k]: e.target.value });
+                        const v =
+                          k === "meterNumber" ? e.target.value.replace(/\D/g, "").slice(0, 8)
+                          : k === "presentReading" || k === "previousReading" ? e.target.value.replace(/\D/g, "").slice(0, 5)
+                          : e.target.value;
+                        setVals({ ...vals, [k]: v });
                         setErrors({ ...errors, [k]: "" });
+                        // Correcting the flagged value counts as checking it.
+                        if (unsure === k) setUnsure(null);
                       }}
                     />
                   </div>
                 ) : (
                   <button
-                    style={{ textAlign: "left", fontSize: 16, fontWeight: 600 }}
-                    onClick={() => isUnsure && setUnsure(null)}
+                    style={{ textAlign: "start", fontSize: 16, fontWeight: 600 }}
+                    onClick={() => (isUnsure ? setUnsure(null) : setEditing(k))}
                     aria-describedby={isUnsure ? `u-${k}` : undefined}
                   >
-                    {k === "readingDate" ? dateLabel(`${vals[k]}T12:00:00Z`) : vals[k]}
+                    <span className={k === "billingMonth" ? undefined : "num"} dir={k === "billingMonth" ? undefined : "ltr"}>
+                      {k === "readingDate" ? dateLabel(`${vals[k]}T12:00:00Z`) : vals[k]}
+                    </span>
                   </button>
                 )}
                 {errors[k] && <p className="help error">{t(errors[k]!)}</p>}
@@ -186,7 +203,7 @@ function DetailsBody() {
                       {t("Please check this value")}
                     </p>
                     <button className="chip" onClick={() => setUnsure(null)} style={{ minHeight: 36 }}>
-                      <CheckCircle2 size={14} style={{ verticalAlign: -2, marginRight: 4 }} />
+                      <CheckCircle2 size={14} style={{ verticalAlign: -2, marginInlineEnd: 4 }} />
                       {t("It’s correct")}
                     </button>
                   </div>

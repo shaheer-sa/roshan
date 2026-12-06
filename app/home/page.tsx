@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Camera, FilePlus2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { expectedBill, usage } from "@/lib/calc";
-import { METER_NUMBER, timeLabel } from "@/lib/data";
+import { billPerDay, expectedBill, usage } from "@/lib/calc";
+import { timeLabel } from "@/lib/data";
 import { Banner, BellButton, BottomNav, Button, EmptyState, StatusBadge } from "@/components/ui";
 import { SlabGauge } from "@/components/gauge";
 import { alertsFor } from "@/lib/alerts";
@@ -15,9 +15,9 @@ import { useT } from "@/lib/i18n";
 export default function Home() {
   const { s, ready } = useStore();
   const router = useRouter();
-  const { t, dir } = useT();
+  const { t, rs, dir } = useT();
   const [hideBanner, setHideBanner] = useState(false);
-  const u = usage(s.readings);
+  const u = usage(s.readings, billPerDay(s.bill));
   const latest = s.readings[s.readings.length - 1];
   const daysOld = latest ? Math.floor((Date.now() - Date.parse(latest.date)) / 86400000) : 0;
   const unread = alertsFor(s).filter((a) => !s.dismissed.includes(a.id)).length;
@@ -33,7 +33,7 @@ export default function Home() {
       <h1 className="t-h2">{t("Assalam o Alaikum")}</h1>
       <div className="row">
         <BellButton count={unread} />
-        <Link href="/profile" aria-label="Profile" style={{ width: 36, height: 36, borderRadius: 18, background: "var(--primary-50)", color: "var(--primary-700)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 13 }}>{initials}</Link>
+        <Link href="/profile" aria-label={t("Profile")} style={{ width: 36, height: 36, borderRadius: 18, background: "var(--primary-50)", color: "var(--primary-700)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 13 }}>{initials}</Link>
       </div>
     </header>
   );
@@ -57,23 +57,27 @@ export default function Home() {
       <main className="screen" dir={dir}>
         {header}
         <EmptyState icon={<Camera size={32} />} title={t("No readings yet")} text={t("Take your first meter photo to see your units.")}
-          action={<Button onClick={() => router.push("/camera?mode=meter")}><Camera size={20} />{t("Take meter photo")}</Button>} />
+          action={
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <Button onClick={() => router.push("/camera?mode=meter&from=home")}><Camera size={20} />{t("Take meter photo")}</Button>
+              <Button kind="secondary" onClick={() => router.push("/camera?mode=bill&from=home")}><FilePlus2 size={20} />{t("Add new bill")}</Button>
+            </div>
+          } />
         <BottomNav />
       </main>
     );
   }
 
-  const householdMeter = s.meterNumber || (s.guest ? METER_NUMBER : undefined);
-  const bill = expectedBill(u.forecast, s.bill, householdMeter);
+  const bill = expectedBill(u.hasForecast ? u.forecast : null);
   return (
     <main className="screen" dir={dir}>
       {header}
       <div className="content">
         {daysOld > 7 ? (
-          <Banner type="warning" title={t("Last updated {n} days ago", { n: daysOld })} onClick={() => router.push("/camera?mode=meter")}>
+          <Banner type="warning" title={t("Last updated {n} days ago", { n: daysOld })} onClick={() => router.push("/camera?mode=meter&from=home")}>
             {t("Take a new photo to keep your units correct.")}
           </Banner>
-        ) : u.forecast >= 200 && !hideBanner && s.settings.warning200 ? (
+        ) : u.hasForecast && u.forecast >= 200 && !hideBanner && s.settings.warning200 ? (
           <Banner type={u.status === "Danger" ? "error" : "warning"} title={t("You may reach {n} units", { n: u.forecast })} onClose={() => setHideBanner(true)} onClick={() => router.push("/planner")}>
             {t("Plan your AC hours to stay under 200")}
           </Banner>
@@ -86,8 +90,17 @@ export default function Home() {
         </section>
 
         <section className="card">
-          <p className="t-h1">{t("About {n} units expected", { n: u.forecast })}</p>
-          <p className="t-caption muted">{t("could be {a}-{b}", { a: u.low, b: u.high })}</p>
+          {u.hasForecast ? (
+            <>
+              <p className="t-h1">{t("About {n} units expected", { n: u.forecast })}</p>
+              <p className="t-caption muted">{t("could be {a}-{b}", { a: u.low, b: u.high })}</p>
+            </>
+          ) : (
+            <>
+              <p className="t-h2">{t("Forecast needs one more photo")}</p>
+              <p className="t-caption muted">{t("Take a meter photo in a day or two to see your forecast.")}</p>
+            </>
+          )}
           <Link href="/usage" className="t-small" style={{ color: "var(--primary-600)", fontWeight: 600, display: "inline-block", marginTop: 6, minHeight: 24 }}>{t("See usage ›")}</Link>
         </section>
 
@@ -98,13 +111,17 @@ export default function Home() {
           </div>
           <div className="card" style={{ padding: 12 }}>
             <p className="t-caption muted">{t("Expected bill")}</p>
-            <p className="t-h2">{bill ? `Rs ${bill.toLocaleString("en-PK")}` : "-"}</p>
+            <p className="t-h2">{bill ? rs(bill) : "-"}</p>
           </div>
         </div>
 
-        <Button onClick={() => router.push("/camera?mode=meter")}><Camera size={20} />{t("Take meter photo")}</Button>
+        <Button onClick={() => router.push("/camera?mode=meter&from=home")}><Camera size={20} />{t("Take meter photo")}</Button>
         <Button kind="secondary" onClick={() => router.push("/camera?mode=bill&from=home")}><FilePlus2 size={20} />{t("Add new bill")}</Button>
-        {latest && <p className="t-caption muted" style={{ textAlign: "center" }}>{t("last photo: {time}", { time: timeLabel(latest.date) })}</p>}
+        {latest && (
+          <p className="t-caption muted" style={{ textAlign: "center" }}>
+            {latest.source === "bill" ? t("last bill reading: {time}", { time: timeLabel(latest.date) }) : t("last photo: {time}", { time: timeLabel(latest.date) })}
+          </p>
+        )}
       </div>
       <BottomNav />
     </main>
