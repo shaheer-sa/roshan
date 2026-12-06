@@ -481,5 +481,11 @@
 	"{m} on both images": "دونوں تصویروں میں {m}",
 	"{x} hours": "{x} گھنٹے",
 	"Spouse": "شریک حیات",
-	"Son": "بیٹا"
+	"Son": "بیٹا",
+	"Plan saved. It goes over 200 units.": "پلان محفوظ ہو گیا۔ یہ 200 یونٹ سے اوپر جاتا ہے۔",
+	"This plan goes over 200 units": "یہ پلان 200 یونٹ سے اوپر جاتا ہے",
+	"About {n} units a month puts you past the protected 200-unit slab, so the whole bill costs more. Save it anyway?": "ماہانہ تقریباً {n} یونٹ آپ کو 200 یونٹ کے محفوظ سلیب سے باہر لے جاتے ہیں، اس لیے پورا بل مہنگا ہو جاتا ہے۔ پھر بھی محفوظ کریں؟",
+	"Save anyway": "پھر بھی محفوظ کریں",
+	"Your appliance plan uses about {n} units": "آپ کا آلات کا پلان تقریباً {n} یونٹ استعمال کرتا ہے",
+	"That is over 200. Cut AC hours in the planner to stay under.": "یہ 200 سے زیادہ ہے۔ نیچے رہنے کے لیے پلانر میں اے سی کے گھنٹے کم کریں۔"
 }

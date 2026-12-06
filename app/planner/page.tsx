@@ -5,7 +5,7 @@ import { Minus, Plug, Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { applianceUnits, status, totalUnits } from "@/lib/calc";
 import type { Appliance } from "@/lib/data";
-import { BottomNav, Button, EmptyState, StatusBadge, TopBar, useToast } from "@/components/ui";
+import { BottomNav, Button, Dialog, EmptyState, StatusBadge, TopBar, useToast } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
 const HOURS = ["6 PM", "7 PM", "8 PM", "9 PM", "10 PM", "11 PM", "12 AM", "1 AM", "2 AM", "3 AM", "4 AM", "5 AM"];
@@ -19,6 +19,7 @@ export default function Planner() {
   const [plan, setPlan] = useState<Appliance[]>(s.appliances);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [confirmOver, setConfirmOver] = useState(false);
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; startX: number; startH: number } | null>(null);
   const active = useRef(false);
@@ -56,15 +57,21 @@ export default function Planner() {
     const dx = (e.clientX - drag.current.startX) * (urdu ? -1 : 1);
     setHours(drag.current.id, drag.current.startH + dx / perHour);
   };
+  // Saving a plan that goes past 200 units asks first (prevent errors), when the 200-unit warning is on.
+  const requestSave = () => {
+    if (s.settings.warning200 && totalUnits(plan) >= 200) setConfirmOver(true);
+    else void save();
+  };
   const save = async () => {
+    setConfirmOver(false);
     setBusy(true);
     try {
       await savePlannerHours(plan);
       if (!active.current) return;
       setSaved(true);
-      toast.show(t("Plan saved"));
+      toast.show(totalUnits(plan) >= 200 ? t("Plan saved. It goes over 200 units.") : t("Plan saved"), totalUnits(plan) >= 200 ? "info" : "success");
       // Return to the screen the planner belongs to (same place the back arrow goes).
-      exitTimer.current = setTimeout(() => { if (active.current) router.replace("/appliances"); }, 1200);
+      exitTimer.current = setTimeout(() => { if (active.current) router.replace("/appliances"); }, 900);
     } catch (err) {
       if (!active.current) return;
       toast.show(t(err instanceof Error ? err.message : "Could not save plan."), "error");
@@ -172,9 +179,19 @@ export default function Planner() {
         </section>
       </div>
       <div className="controls">
-        <Button onClick={save} loading={busy} disabled={busy || saved}>{t("Save plan")}</Button>
+        <Button onClick={requestSave} loading={busy} disabled={busy || saved}>{t("Save plan")}</Button>
       </div>
       <BottomNav />
+      {confirmOver && (
+        <Dialog
+          title={t("This plan goes over 200 units")}
+          body={t("About {n} units a month puts you past the protected 200-unit slab, so the whole bill costs more. Save it anyway?", { n: totalUnits(plan) })}
+          confirm={t("Save anyway")}
+          danger
+          onCancel={() => setConfirmOver(false)}
+          onConfirm={() => void save()}
+        />
+      )}
       {toast.node}
     </main>
   );

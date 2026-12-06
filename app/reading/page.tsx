@@ -114,7 +114,7 @@ function ReadingScreen() {
           ? t("Reading saved. {u} units used, {l} left before 200.", { u: u.used, l: u.left })
           : t("Reading saved.")
       );
-      exitTimer.current = setTimeout(() => { if (active.current) router.replace("/home"); }, 1400);
+      exitTimer.current = setTimeout(() => { if (active.current) router.replace("/home"); }, 900);
     } catch (err) {
       if (!active.current) return;
       setError(t(err instanceof Error ? err.message : "Could not save meter reading."));

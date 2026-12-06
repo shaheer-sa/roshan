@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Camera, FilePlus2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { billPerDay, expectedBill, usage } from "@/lib/calc";
+import { billPerDay, expectedBill, status, totalUnits, usage } from "@/lib/calc";
 import { timeLabel } from "@/lib/data";
 import { Banner, BellButton, BottomNav, Button, EmptyState, StatusBadge } from "@/components/ui";
 import { SlabGauge } from "@/components/gauge";
@@ -17,6 +17,22 @@ export default function Home() {
   const router = useRouter();
   const { t, rs, dir } = useT();
   const [hideBanner, setHideBanner] = useState(false);
+  const [hidePlanBanner, setHidePlanBanner] = useState(false);
+  // The saved appliance plan also warns on Home when it goes past 200 units
+  // (one warning at a time: old photo, then the reading forecast, then the plan).
+  const planUnits = totalUnits(s.appliances);
+  const planStatus = status(0, planUnits);
+  const planBanner =
+    s.appliances.length > 0 && planUnits >= 200 && s.settings.warning200 && !hidePlanBanner ? (
+      <Banner
+        type={planStatus === "Danger" ? "error" : "warning"}
+        title={t("Your appliance plan uses about {n} units", { n: planUnits })}
+        onClose={() => setHidePlanBanner(true)}
+        onClick={() => router.push("/planner")}
+      >
+        {t("That is over 200. Cut AC hours in the planner to stay under.")}
+      </Banner>
+    ) : null;
   const u = usage(s.readings, billPerDay(s.bill));
   const latest = s.readings[s.readings.length - 1];
   const daysOld = latest ? Math.floor((Date.now() - Date.parse(latest.date)) / 86400000) : 0;
@@ -56,6 +72,7 @@ export default function Home() {
     return (
       <main className="screen" dir={dir}>
         {header}
+        {planBanner && <div style={{ padding: "16px 16px 0" }}>{planBanner}</div>}
         <EmptyState icon={<Camera size={32} />} title={t("No readings yet")} text={t("Take your first meter photo to see your units.")}
           action={
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -81,7 +98,7 @@ export default function Home() {
           <Banner type={u.status === "Danger" ? "error" : "warning"} title={t("You may reach {n} units", { n: u.forecast })} onClose={() => setHideBanner(true)} onClick={() => router.push("/planner")}>
             {t("Plan your AC hours to stay under 200")}
           </Banner>
-        ) : null}
+        ) : planBanner}
 
         <section className="card" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
           <SlabGauge used={u.used} status={u.status} label={t("units used")} />

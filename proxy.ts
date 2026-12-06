@@ -11,10 +11,26 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Background prefetches (bottom tabs, links) never need a sign-in check; skipping it keeps taps fast.
+  if (request.headers.get("next-router-prefetch") || request.headers.get("purpose") === "prefetch") {
+    return NextResponse.next();
+  }
+
+  const isGuest = request.cookies.get("roshan-guest")?.value === "1";
+  const hasSessionCookie = request.cookies.getAll().some((c) => c.name.startsWith("sb-"));
+
+  // Guests and signed-out visitors: decide from cookies alone, no call to Supabase.
+  if (!hasSessionCookie) {
+    if (!PUBLIC_PATHS.has(pathname) && !isGuest) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/login";
+      return NextResponse.redirect(redirectUrl);
+    }
+    return NextResponse.next();
+  }
+
   let supabaseResponse = NextResponse.next({ request });
   const { url, key, configured } = getSupabasePublicConfig();
-  const isGuest = request.cookies.get("roshan-guest")?.value === "1";
-
   let user: { id: string } | null = null;
   if (configured) {
     const supabase = createServerClient(url, key, {
@@ -54,5 +70,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2?|ico)$).*)"],
 };

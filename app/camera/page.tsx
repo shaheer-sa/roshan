@@ -44,7 +44,11 @@ function CameraScreen() {
       if (!active.current) { s.getTracks().forEach((track) => track.stop()); return; }
       stream.current?.getTracks().forEach((track) => track.stop());
       stream.current = s;
-      if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
+      // Some phone browsers never settle play(); don't wait on it for more than 1.5 s.
+      if (video.current) {
+        video.current.srcObject = s;
+        await Promise.race([video.current.play().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+      }
       if (!active.current) { s.getTracks().forEach((track) => track.stop()); return; }
       setPhase("live");
     } catch {
@@ -88,7 +92,7 @@ function CameraScreen() {
         });
         router.replace(nextRoute("details"));
       }
-    }, 1500);
+    }, 800);
   };
 
   const stopCamera = () => {

@@ -366,6 +366,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     const finalGuest = next ?? guestSampleState({ lang: s.lang || prefs.lang || "en", onboarded: true });
     setS(finalGuest);
+    // The tap may come before the first load finished (slow phones); that load is cancelled above,
+    // so mark the app ready here or every screen would stay on its loading skeleton.
+    setReady(true);
   }, [s.lang]);
 
   const logout = useCallback(async () => {
@@ -381,6 +384,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     setS((prev) => emptyBootState({ lang: prev.lang, onboarded: prev.onboarded }));
+    setReady(true);
     await fetch("/api/auth/logout", { method: "POST", cache: "no-store" }).catch(() => {});
   }, []);
 
@@ -760,6 +764,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         /* ignore */
       }
       setS((prev) => emptyBootState({ lang: prev.lang }));
+      setReady(true);
     },
     [s.signedIn]
   );

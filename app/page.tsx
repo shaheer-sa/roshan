@@ -21,10 +21,12 @@ export default function Splash() {
     };
   }, []);
 
+  // Show the language choice as soon as saved data is loaded (short minimum so the logo doesn't flash).
   useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 1500);
+    if (!ready) return;
+    const t = setTimeout(() => setLoading(false), 400);
     return () => clearTimeout(t);
-  }, []);
+  }, [ready]);
   useEffect(() => { if (ready) setLang(s.lang); }, [ready, s.lang]);
 
   // Show the screen in the language the user is choosing right now
